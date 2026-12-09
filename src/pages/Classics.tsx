@@ -6,6 +6,8 @@ import { Button, EmptyState, Icon, LinkButton, Section } from '../components/ui'
 import { fenAfter, formatLine, lastMoveSquares, sanSquares, sideAtPly, tryMove, type Side } from '../lib/chess';
 import { CLASSICS, type Classic } from '../data/classics';
 import { WC_MATCHES, type WcGame, type WcMatch } from '../data/worldChampionships';
+import { playerWiki } from '../data/players';
+import { PlayerPhoto } from '../components/PlayerPhoto';
 import { useFocusMode } from '../lib/focus';
 import { playSound } from '../lib/sound';
 import { replyFactor } from '../lib/settings';
@@ -70,7 +72,7 @@ function ClassicList() {
                 </div>
                 <strong className="trap-name">{g.name}</strong>
                 <span className="muted small classic-players">
-                  {g.white} – {g.black}, {g.result}
+                  <span className="pdot w" title="White" /> {g.white} <span className="pdot b" title="Black" /> {g.black} · {resultText(g.result)}
                 </span>
                 <p className="trap-sum muted small">{g.intro}</p>
               </div>
@@ -244,6 +246,7 @@ export function ClassicPlayer({ game, nav }: { game: Classic; nav?: PlayerNav })
       </div>
       <div className="board-layout">
         <div className="board-col">
+          <PlayerBar game={game} side={orientation === 'w' ? 'b' : 'w'} toMove={!done && sideAtPly(ply) === (orientation === 'w' ? 'b' : 'w')} />
           <Board
             fen={fen}
             orientation={orientation}
@@ -253,6 +256,7 @@ export function ClassicPlayer({ game, nav }: { game: Classic; nav?: PlayerNav })
             shapes={shapes}
             highlights={flash}
           />
+          <PlayerBar game={game} side={orientation} toMove={!done && sideAtPly(ply) === orientation} />
           <div className="board-controls">
             <button className="icon-btn step-btn" onClick={() => step(-1)} disabled={mode === 'guess'} aria-label="Previous">
               <Icon name="left" />
@@ -279,7 +283,7 @@ export function ClassicPlayer({ game, nav }: { game: Classic; nav?: PlayerNav })
           <div className="lesson-head trap-head">
             <h1 className="h3">{game.name}</h1>
             <p className="muted small">
-              {game.white} – {game.black} · {game.event}, {game.year} ·{' '}
+              <span className="pdot w" title="White" /> {game.white} – <span className="pdot b" title="Black" /> {game.black} · {game.event}, {game.year} ·{' '}
               {game.openingId ? <a href={`#/opening/${game.openingId}`}>{game.opening}</a> : game.opening}
             </p>
           </div>
@@ -581,6 +585,7 @@ function WcMatchOverview({ match, games }: { match: WcMatch; games: WcGame[] }) 
           <div className="wc-score">
             {players.map((p) => (
               <span key={p} className={nameOf(p).includes(match.champion.split(' ')[0]) || p.includes(match.champion) ? 'champ' : ''}>
+                <PlayerPhoto name={nameOf(p)} wiki={playerWiki(nameOf(p))} size={36} />
                 <span className="small">{nameOf(p)}</span>
                 <strong className="mono">{fmt(main[p] ?? 0)}</strong>
               </span>
@@ -609,8 +614,10 @@ function WcMatchOverview({ match, games }: { match: WcMatch; games: WcGame[] }) 
               <a href={plies ? `#/classics/wc/${match.id}/${i + 1}` : undefined} className={`wc-game ${plies ? '' : 'forfeit'}`}>
                 <span className="wc-round mono">{match.tournament ? `R${g.r}` : g.r}</span>
                 <span className="wc-players">
+                  <span className="pdot w" title="White" />
                   <span className={g.res === '1-0' ? 'won' : ''}>{lastName(g.w)}</span>
                   <span className="muted"> – </span>
+                  <span className="pdot b" title="Black" />
                   <span className={g.res === '0-1' ? 'won' : ''}>{lastName(g.b)}</span>
                   {noteId && <span className="tag classic-brill">notes</span>}
                 </span>
@@ -672,5 +679,21 @@ function WcGameView({ match, games, index }: { match: WcMatch; games: WcGame[]; 
         next: next >= 0 ? `#/classics/wc/${match.id}/${next + 1}` : undefined,
       }}
     />
+  );
+}
+
+/** Name, photo and colour of the player sitting on one side of the board. */
+function PlayerBar({ game, side, toMove }: { game: Classic; side: Side; toMove: boolean }) {
+  const name = side === 'w' ? game.white : game.black;
+  const r = game.result;
+  const outcome = r === '1/2-1/2' ? '½' : (r === '1-0') === (side === 'w') ? '1' : r === '1-0' || r === '0-1' ? '0' : '';
+  return (
+    <div className={`player-bar ${toMove ? 'to-move' : ''}`}>
+      <PlayerPhoto name={name} wiki={playerWiki(name)} size={28} />
+      <span className={`pdot ${side}`} />
+      <span className="player-bar-name">{name}</span>
+      <span className="muted xsmall">{side === 'w' ? 'White' : 'Black'}</span>
+      {outcome && <span className="player-bar-score mono">{outcome}</span>}
+    </div>
   );
 }

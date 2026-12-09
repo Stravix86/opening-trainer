@@ -6291,3 +6291,15 @@ cg-board square.hl-sel { background: rgba(20, 110, 190, 0.42); }
   .wc-champ-inline { display: inline; color: var(--accent-text); font-weight: 650; }
   .wc-year { font-size: 13px; }
 }
+/* White / Black markers and player bars */
+.pdot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: -1px; flex: none; }
+.pdot.w { background: #f4f1ea; border: 1.5px solid #8a8577; }
+.pdot.b { background: #1d1d1f; border: 1.5px solid #1d1d1f; }
+.wc-players .pdot { margin: 0 4px 0 0; }
+.wc-players .pdot.b { margin-left: 2px; }
+.player-bar { display: flex; align-items: center; gap: 8px; padding: 4px 2px; min-height: 34px; font-size: 14px; }
+.player-bar .player-photo { flex: none; }
+.player-bar-name { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.player-bar.to-move .player-bar-name { color: var(--accent-text); }
+.player-bar-score { margin-left: auto; font-weight: 750; padding: 1px 8px; border-radius: 6px; background: var(--surface-2, var(--accent-soft)); }
+.wc-score > span:not(.wc-tb) { align-items: center; }
