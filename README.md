@@ -96,7 +96,7 @@ lines with best-move arrows, the opening explorer (masters / Lichess), FEN and P
 
 ## Classic games
 
-`src/data/classics.ts` holds 17 famous games, from the Immortal Game (1851) to Aronian–Anand (2013). Each has my own notes at its key moments, a "brilliant" marker on the standout moves and a one-line lesson. Two ways to use them (`#/classics`):
+`src/data/classics.ts` holds 25 famous games, from the Immortal Game (1851) to Gukesh becoming champion (2024). Each has my own notes at its key moments, a "brilliant" marker on the standout moves and a one-line lesson. Two ways to use them (`#/classics`):
 
 - **Replay with notes**: step through, or press ▶ to play on until the next note.
 - **Guess the move**: you play the winner's moves; the loser's are played for you. Your best score is kept per game.
