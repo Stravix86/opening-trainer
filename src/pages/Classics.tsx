@@ -9,6 +9,7 @@ import { WC_MATCHES, type WcGame, type WcMatch } from '../data/worldChampionship
 import { playerWiki } from '../data/players';
 import { PlayerPhoto } from '../components/PlayerPhoto';
 import { useFocusMode } from '../lib/focus';
+import { formatEval, useEngine } from '../lib/engine';
 import { playSound } from '../lib/sound';
 import { replyFactor } from '../lib/settings';
 
@@ -117,9 +118,15 @@ export function ClassicPlayer({ game, nav }: { game: Classic; nav?: PlayerNav })
   const [tries, setTries] = useState(0);
   const [score, setScore] = useState({ first: 0, total: 0 });
   const [flash, setFlash] = useState<Record<string, string>>({});
+  // Replay: your own moves tried from the current position ("what if…?").
+  const [alt, setAlt] = useState<string[]>([]);
   useFocusMode(true);
 
-  const fen = fenAfter(sans.slice(0, ply));
+  const cur = useMemo(() => [...sans.slice(0, ply), ...alt], [sans, ply, alt]);
+  const fen = fenAfter(cur);
+  const exploring = alt.length > 0;
+  const eng = useEngine(exploring ? fen : null, exploring);
+  const best = eng.fen === fen ? eng.lines[0] : undefined;
   const guessing = mode === 'guess' && ply < N;
   const yourTurn = guessing && sideAtPly(ply) === winner;
   const done = ply === N;
@@ -158,27 +165,40 @@ export function ClassicPlayer({ game, nav }: { game: Classic; nav?: PlayerNav })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ply]);
 
+  const goTo = (p: number) => {
+    setAuto(false);
+    setAlt([]);
+    setPly(Math.max(0, Math.min(N, p)));
+  };
   const step = (d: number) => {
     if (mode !== 'replay') return;
-    setAuto(false);
-    setPly((p) => Math.max(0, Math.min(N, p + d)));
+    if (exploring) {
+      if (d < 0) setAlt((a) => a.slice(0, -1));
+      return;
+    }
+    goTo(ply + d);
   };
   const nextNote = () => {
     const next = [...notes.keys()].sort((a, b) => a - b).find((p) => p >= ply);
+    goTo(next === undefined ? N : next + 1);
+  };
+  const playAlt = (san: string) => {
     setAuto(false);
-    setPly(next === undefined ? N : next + 1);
+    setAlt((a) => [...a, san]);
+    playSound(san.includes('x') ? 'capture' : 'move');
   };
   useArrowKeys({
     prev: () => step(-1),
     next: () => step(1),
-    first: () => mode === 'replay' && setPly(0),
-    last: () => mode === 'replay' && setPly(N),
+    first: () => mode === 'replay' && goTo(0),
+    last: () => mode === 'replay' && goTo(N),
     flip: () => setOrientation((o) => (o === 'w' ? 'b' : 'w')),
   });
 
   const start = (m: 'replay' | 'guess') => {
     setMode(m);
     setAuto(false);
+    setAlt([]);
     setPly(0);
     setTries(0);
     setScore({ first: 0, total: 0 });
@@ -188,11 +208,10 @@ export function ClassicPlayer({ game, nav }: { game: Classic; nav?: PlayerNav })
     const res = tryMove(fen, from, to);
     if (!res) return false;
     if (mode === 'replay') {
-      if (ply < N && res.san === sans[ply]) {
-        setPly(ply + 1);
-        return true;
-      }
-      return false;
+      // The game move continues the game; anything else starts (or extends) your own line.
+      if (!exploring && ply < N && res.san === sans[ply]) setPly(ply + 1);
+      else playAlt(res.san);
+      return true;
     }
     if (!yourTurn) return false;
     if (res.san === sans[ply]) {
@@ -246,17 +265,17 @@ export function ClassicPlayer({ game, nav }: { game: Classic; nav?: PlayerNav })
       </div>
       <div className="board-layout">
         <div className="board-col">
-          <PlayerBar game={game} side={orientation === 'w' ? 'b' : 'w'} toMove={!done && sideAtPly(ply) === (orientation === 'w' ? 'b' : 'w')} />
+          <PlayerBar game={game} side={orientation === 'w' ? 'b' : 'w'} toMove={(!done || exploring) && sideAtPly(cur.length) === (orientation === 'w' ? 'b' : 'w')} />
           <Board
             fen={fen}
             orientation={orientation}
             movable={mode === 'guess' ? (yourTurn ? winner : null) : 'both'}
             onMove={onMove}
-            lastMove={lastMoveSquares(sans.slice(0, ply))}
+            lastMove={lastMoveSquares(cur)}
             shapes={shapes}
             highlights={flash}
           />
-          <PlayerBar game={game} side={orientation} toMove={!done && sideAtPly(ply) === orientation} />
+          <PlayerBar game={game} side={orientation} toMove={(!done || exploring) && sideAtPly(cur.length) === orientation} />
           <div className="board-controls">
             <button className="icon-btn step-btn" onClick={() => step(-1)} disabled={mode === 'guess'} aria-label="Previous">
               <Icon name="left" />
@@ -264,14 +283,14 @@ export function ClassicPlayer({ game, nav }: { game: Classic; nav?: PlayerNav })
             <button className="icon-btn step-btn" onClick={() => step(1)} disabled={mode === 'guess'} aria-label="Next">
               <Icon name="right" />
             </button>
-            <button className="icon-btn" onClick={() => setAuto((a) => !a)} disabled={mode === 'guess' || done} aria-label={auto ? 'Pause' : 'Play to the next note'}>
+            <button className="icon-btn" onClick={() => setAuto((a) => !a)} disabled={mode === 'guess' || done || exploring} aria-label={auto ? 'Pause' : 'Play to the next note'}>
               {auto ? <span className="pause-glyph">❚❚</span> : <Icon name="play" />}
             </button>
             <span className="grow" />
-            <button className="icon-btn" onClick={() => mode === 'replay' && setPly(0)} disabled={mode === 'guess'} aria-label="Start">
+            <button className="icon-btn" onClick={() => mode === 'replay' && goTo(0)} disabled={mode === 'guess'} aria-label="Start">
               <Icon name="first" />
             </button>
-            <button className="icon-btn" onClick={() => mode === 'replay' && setPly(N)} disabled={mode === 'guess'} aria-label="End">
+            <button className="icon-btn" onClick={() => mode === 'replay' && goTo(N)} disabled={mode === 'guess'} aria-label="End">
               <Icon name="last" />
             </button>
             <button className="icon-btn" onClick={() => setOrientation((o) => (o === 'w' ? 'b' : 'w'))} aria-label="Flip board">
@@ -298,9 +317,36 @@ export function ClassicPlayer({ game, nav }: { game: Classic; nav?: PlayerNav })
           </div>
 
           <div className="lesson-card">
-            {ply === 0 ? (
+            {exploring ? (
+              <div className="explain classic-alt">
+                <div className="explain-move">
+                  <Icon name="bulb" size={15} /> Your idea after {ply === 0 ? 'the start' : formatLine([sans[ply - 1]], ply - 1)}
+                </div>
+                <p className="mono classic-alt-line">{formatLine(alt, ply)}</p>
+                <p className="muted small">
+                  {eng.status === 'error'
+                    ? 'The engine could not start.'
+                    : best
+                      ? <>Engine: <strong className="mono">{formatEval(best)}</strong>{best.pv.length > 0 && <> · best reply <strong className="mono">{best.pv[0]}</strong></>}</>
+                      : 'Engine thinking…'}
+                  {ply < N && <> · the game went {formatLine([sans[ply]], ply)}</>}
+                </p>
+                <div className="btn-row classic-row">
+                  <Button size="sm" icon="right" disabled={!best?.pv.length} onClick={() => best?.pv[0] && playAlt(best.pv[0])}>
+                    Engine reply
+                  </Button>
+                  <Button size="sm" variant="ghost" icon="left" onClick={() => setAlt((a) => a.slice(0, -1))}>
+                    Take back
+                  </Button>
+                  <Button size="sm" variant="ghost" icon="retry" onClick={() => setAlt([])}>
+                    Back to the game
+                  </Button>
+                </div>
+              </div>
+            ) : ply === 0 ? (
               <>
                 <p>{game.intro}</p>
+                {mode === 'replay' && <p className="muted xsmall">Tip: move any piece on the board to try your own idea and see how the engine answers.</p>}
                 {mode === 'guess' && (
                   <p className="muted small">
                     You play {winner === 'w' ? 'White' : 'Black'} – {winner === 'w' ? game.white : game.black}. Find each move; the other side is played for you.
@@ -318,7 +364,7 @@ export function ClassicPlayer({ game, nav }: { game: Classic; nav?: PlayerNav })
               </div>
             )}
 
-            {mode === 'replay' && !done && (
+            {mode === 'replay' && !done && !exploring && (
               <div className="btn-row classic-row">
                 <Button size="sm" icon="right" onClick={nextNote}>
                   {upcoming === undefined ? 'To the end' : ply === 0 ? 'First key moment' : 'Next key moment'}
@@ -353,7 +399,7 @@ export function ClassicPlayer({ game, nav }: { game: Classic; nav?: PlayerNav })
               </div>
             )}
 
-            {done && (
+            {done && !exploring && (
               <div className="complete">
                 <div className="complete-head">
                   <span className="complete-icon">
@@ -391,7 +437,7 @@ export function ClassicPlayer({ game, nav }: { game: Classic; nav?: PlayerNav })
               <MoveList
                 sans={mode === 'guess' && !done ? sans.slice(0, ply) : sans}
                 ply={ply}
-                onSelect={mode === 'replay' ? (p) => (setAuto(false), setPly(p)) : undefined}
+                onSelect={mode === 'replay' ? goTo : undefined}
                 classFor={(i) => (brilliant.has(i) ? 'brill' : notes.has(i) ? 'noted' : undefined)}
               />
               <p className="muted xsmall">
