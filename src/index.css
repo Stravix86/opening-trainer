@@ -5171,11 +5171,11 @@ a,
   body.focus .board-col .board-wrap,
   body.focus .board-col > .board,
   body.focus .board-col .board-controls {
-    width: min(100%, calc(100dvh - 250px)) !important;
+    width: min(100%, calc(100svh - 250px)) !important;
     min-width: 220px;
   }
   body.focus .session .board-col .board-wrap,
-  body.focus .session .board-col > .board { width: min(100%, calc(100dvh - 215px)) !important; }
+  body.focus .session .board-col > .board { width: min(100%, calc(100svh - 215px)) !important; }
   body.focus .board-controls { padding: 0; }
   body.focus .board-controls .icon-btn { height: 30px; }
 
@@ -5496,7 +5496,7 @@ html, body { max-width: 100%; overflow-x: clip; }
   body.focus .pz-play .pz-bubble { order: 2; }
   body.focus .pz-play .pz-info { order: 3; }
   body.focus .pz-play .board-col .board-wrap,
-  body.focus .pz-play .board-col > .board { width: min(100%, calc(100dvh - 230px)) !important; }
+  body.focus .pz-play .board-col > .board { width: min(100%, calc(100svh - 230px)) !important; }
   body.focus .pz-play .pz-bubble {
     position: relative; margin-top: 6px; padding: 10px 12px; border-radius: 16px; border: 1px solid var(--border-strong);
     background: var(--surface-2); font-size: 14px; box-shadow: none; gap: 8px;
@@ -5623,3 +5623,34 @@ html, body { max-width: 100%; overflow-x: clip; }
   body.focus .trap-page .side-col > .trap-folds { order: 5; }
 }
 @media (min-width: 721px) { .trap-top-name { visibility: hidden; } }
+
+/* ================= Smooth folds ================= */
+.fold-wrap { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.26s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.fold.open > .fold-wrap { grid-template-rows: 1fr; }
+.fold-inner { overflow: hidden; min-height: 0; }
+.fold-body { animation: none; opacity: 0; transition: opacity 0.2s ease; }
+.fold.open > .fold-wrap > .fold-inner > .fold-body { opacity: 1; }
+
+/* Keep the page from sliding sideways when a scrollbar appears or disappears (desktop). */
+html { scrollbar-gutter: stable; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+.ex-table { transition: opacity 0.15s ease; }
+.ex-table.is-stale { opacity: 0.45; pointer-events: none; }
+.ex-loading { min-height: 220px; }
+@starting-style {
+  .fold.open > .fold-wrap { grid-template-rows: 0fr; }
+  .fold.open > .fold-wrap > .fold-inner > .fold-body { opacity: 0; }
+}
+.eg-filter-btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--border); background: none; color: var(--text-2); font: inherit; font-size: 14px; cursor: pointer; }
+.eg-filter-btn:hover, .eg-filter-btn.open { color: var(--accent-text); border-color: var(--accent); }
+.eg-filters-panel { margin-top: -4px; animation: fadeDown 0.2s ease-out; }
+@keyframes fadeDown { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+/* Picker buttons stay in place when the sign-in note under them appears or disappears. */
+.db-picker { align-items: flex-start; }
+.db-picker > .seg { flex: none; }
+.fold-wrap { overflow-anchor: none; }
+/* Gentle page entrance – opacity only, so nothing moves. */
+main > .page { animation: pageIn 0.18s ease-out; }
+@keyframes pageIn { from { opacity: 0; } to { opacity: 1; } }

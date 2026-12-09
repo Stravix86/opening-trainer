@@ -403,6 +403,41 @@ function readFolds(): Record<string, boolean> {
  * A card whose body folds away behind its title. Remembers open/closed per `id`
  * (in localStorage) so the page looks the way the learner left it.
  */
+/**
+ * Closing a section near the bottom of a page would make the page shorter than the current
+ * scroll position, and the browser would snap everything down. Keep <main>'s height until the
+ * empty space is out of view, then let it go – the user never sees a jump.
+ */
+function holdPageHeight() {
+  const main = document.querySelector('main');
+  if (!main) return;
+  main.style.minHeight = `${Math.max(main.offsetHeight, parseFloat(main.style.minHeight) || 0)}px`;
+  const held = main.style.minHeight;
+  const cleanup = () => {
+    window.removeEventListener('scroll', release);
+    window.removeEventListener('hashchange', drop);
+  };
+  // Work out the page's real height from its content (removing the hold to measure would let the
+  // browser clamp the scroll position) and let go only when the current scroll position still fits.
+  function release() {
+    const m = main!;
+    if (m.style.minHeight !== held) return cleanup();
+    const last = m.lastElementChild as HTMLElement | null;
+    if (!last) return drop();
+    const cs = getComputedStyle(m);
+    const natural = last.getBoundingClientRect().bottom - m.getBoundingClientRect().top + parseFloat(getComputedStyle(last).marginBottom) + parseFloat(cs.paddingBottom);
+    const naturalDoc = document.documentElement.scrollHeight - m.offsetHeight + natural;
+    if (naturalDoc - window.innerHeight >= window.scrollY - 1) drop();
+  }
+  function drop() {
+    if (main!.style.minHeight === held) main!.style.minHeight = '';
+    cleanup();
+  }
+  window.addEventListener('scroll', release, { passive: true });
+  window.addEventListener('hashchange', drop);
+  setTimeout(release, 320);
+}
+
 export function Section({
   id,
   title,
@@ -425,8 +460,12 @@ export function Section({
   className?: string;
 }) {
   const [open, setOpen] = useState<boolean>(() => readFolds()[id] ?? defaultOpen);
+  // Content mounts on first open and then stays, so closing can animate too.
+  const [mounted, setMounted] = useState(open);
   const toggle = () => {
     const n = !open;
+    if (n) setMounted(true); // first open animates in via @starting-style (index.css)
+    else holdPageHeight();
     setOpen(n);
     try {
       localStorage.setItem(FOLD_KEY, JSON.stringify({ ...readFolds(), [id]: n }));
@@ -449,7 +488,13 @@ export function Section({
         </button>
         {actions && <div className="fold-actions">{actions}</div>}
       </div>
-      {open && <div className="fold-body">{children}</div>}
+      {mounted && (
+        <div className="fold-wrap" inert={!open}>
+          <div className="fold-inner">
+            <div className="fold-body">{children}</div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

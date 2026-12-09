@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useRef, useEffect, useState, useSyncExternalStore } from 'react';
 import { positionKey } from './chess';
 import { dropLichessToken, lichessToken, useLichessAuth } from './lichessAuth';
 
@@ -225,7 +225,7 @@ async function doFetch(fen: string, key: string, src: ExplorerSource): Promise<E
 }
 
 export type ExplorerState =
-  | { status: 'idle' | 'loading'; data?: undefined; error?: undefined }
+  | { status: 'idle' | 'loading'; data?: undefined; error?: undefined; /** last result shown, kept while the next loads */ stale?: { data: ExplorerResult; fen: string } }
   | { status: 'ok'; data: ExplorerResult; error?: undefined }
   | { status: 'error'; error: ExplorerError; data?: undefined };
 
@@ -236,6 +236,9 @@ export function useMasters(fen: string | null, enabled = true) {
 export function useExplorer(fen: string | null, src: ExplorerSource, enabled = true): ExplorerState & { retry: () => void } {
   const [state, setState] = useState<ExplorerState>({ status: 'idle' });
   const [nonce, setNonce] = useState(0);
+  // The last good result, so the table can stay on screen (faded) while the next position loads
+  // instead of collapsing to a spinner and making the page jump.
+  const last = useRef<{ data: ExplorerResult; fen: string } | undefined>(undefined);
   useEffect(() => {
     if (!fen || !enabled) {
       setState({ status: 'idle' });
@@ -243,12 +246,18 @@ export function useExplorer(fen: string | null, src: ExplorerSource, enabled = t
     }
     let alive = true;
     const cached = memCache.get(src.db === 'masters' ? positionKey(fen) : `${sourceKey(src)}|${positionKey(fen)}`);
-    if (cached) setState({ status: 'ok', data: cached });
-    else setState({ status: 'loading' });
+    if (cached) {
+      last.current = { data: cached, fen };
+      setState({ status: 'ok', data: cached });
+    } else setState({ status: 'loading', stale: last.current });
     const t = setTimeout(
       () => {
         fetchExplorer(fen, src)
-          .then((data) => alive && setState({ status: 'ok', data }))
+          .then((data) => {
+            if (!alive) return;
+            last.current = { data, fen };
+            setState({ status: 'ok', data });
+          })
           .catch((e) =>
             alive &&
             setState({ status: 'error', error: e instanceof ExplorerError ? e : new ExplorerError('server', String(e)) }),
