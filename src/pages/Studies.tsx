@@ -4,7 +4,8 @@ import { Board, parseShapes } from '../components/Board';
 import { useArrowKeys } from '../components/MoveList';
 import { EnginePanel } from '../components/EnginePanel';
 import { Button, EmptyState, Icon, LinkButton, Modal, SideBadge, Spinner, Tabs, toast } from '../components/ui';
-import { sideName, type Side } from '../lib/chess';
+import { formatLine, sideAtPly, sideName, type Side } from '../lib/chess';
+import { useFocusMode } from '../lib/focus';
 import { countNodes, guessStudyName, isStandardStart, NAG_TEXT, parsePgn, type PgnChapter, type PgnNode } from '../lib/pgn';
 import { navigate, replaceQuery, useRoute } from '../lib/router';
 import { createRepertoire, deleteStudy, mergeTree, renameStudy, saveStudy, uid, useStore, type Study, type StudyChapter } from '../lib/store';
@@ -472,6 +473,8 @@ function StudyViewer({ study, chIdx }: { study: Study; chIdx: number }) {
   const [adding, setAdding] = useState<null | 'chapter' | 'all'>(null);
   const [engine, setEngine] = useState(false);
   const [renaming, setRenaming] = useState(false);
+  // Phones: hide the app bars and put the comment in a bubble right under the board.
+  useFocusMode(true);
 
   const node = nodeAt(ch.root, path);
   const sans = sansAt(ch.root, path);
@@ -538,7 +541,7 @@ function StudyViewer({ study, chIdx }: { study: Study; chIdx: number }) {
   const comment = node.comment;
 
   return (
-    <div className="page lesson-page">
+    <div className="page lesson-page study-page">
       <nav className="crumbs" aria-label="Breadcrumb">
         <a href="#/studies">Studies</a>
         <Icon name="right" size={14} />
@@ -608,8 +611,25 @@ function StudyViewer({ study, chIdx }: { study: Study; chIdx: number }) {
             )}
           </div>
 
-          <div className="card tight comment-card">
-            {comment ? <p>{comment}</p> : <p className="muted small">{path.length ? 'No comment on this move.' : 'Start of the chapter. Use → or click a move.'}</p>}
+          <div className="lesson-card study-bubble" aria-live="polite">
+            {sans.length > 0 ? (
+              <div className="explain-move">
+                <span className={`dot side-${sideAtPly(startPly + sans.length - 1)}`} />
+                {formatLine([sans[sans.length - 1]], startPly + sans.length - 1)}
+                {node.nags?.map((n) => NAG_TEXT[n]).filter(Boolean).length ? (
+                  <span className="muted small"> {node.nags.map((n) => NAG_TEXT[n]).filter(Boolean).join(' ')}</span>
+                ) : null}
+              </div>
+            ) : (
+              <div className="kicker">{ch.name}</div>
+            )}
+            {comment ? (
+              <p className="study-comment">{comment}</p>
+            ) : (
+              <p className="muted small study-comment">
+                {sans.length ? 'No comment on this move – press → for the next one.' : 'Press → or tap a move to start.'}
+              </p>
+            )}
           </div>
 
           {engine && (
