@@ -9,7 +9,7 @@ import { MoveList, useArrowKeys } from '../components/MoveList';
 import { DbPicker, ExplorerPanel } from '../components/ExplorerPanel';
 import { EnginePanel } from '../components/EnginePanel';
 import { AddToRepertoireDialog } from '../components/AddToRepertoire';
-import { Button, EmptyState, Icon, LinkButton, SideBadge, Tabs } from '../components/ui';
+import { Button, EmptyState, Icon, LinkButton, Section, SideBadge } from '../components/ui';
 import { fenAfter, formatLine, lastMoveSquares, sanSquares, sideAtPly, sideName, tryMove, type Side } from '../lib/chess';
 import { formatCount, sourceLabel, useExplorerSource, useMastersBranches, useMastersLine, type BranchOpts } from '../lib/explorer';
 import { href, navigate, replaceQuery, useRoute } from '../lib/router';
@@ -37,10 +37,10 @@ const writeLs = (k: string, v: string) => {
 
 export type Depth = 'short' | 'medium' | 'long' | 'deep';
 export const DEPTHS: { id: Depth; label: string; hint: string }[] = [
-  { id: 'short', label: 'Short', hint: 'The first moves and the core idea – main line only' },
-  { id: 'medium', label: 'Medium', hint: 'The full lesson line + up to 2 of your opponent’s most common other replies, each played out almost as far' },
-  { id: 'long', label: 'Long', hint: 'A longer line + your opponent’s top 4 replies at each move (up to 5 extra lines of similar length)' },
-  { id: 'deep', label: 'Deep', hint: 'The deepest line + your opponent’s top 5 replies at each move (up to 9 extra lines of similar length)' },
+  { id: 'short', label: 'Short', hint: 'Just the main line and its key idea' },
+  { id: 'medium', label: 'Medium', hint: 'The full line + 2 replies your opponent often plays' },
+  { id: 'long', label: 'Long', hint: 'A longer line + up to 5 common opponent replies' },
+  { id: 'deep', label: 'Deep', hint: 'The deepest line + up to 9 common opponent replies' },
 ];
 
 /**
@@ -201,7 +201,6 @@ function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; 
   const [flash, setFlash] = useState<Record<string, string>>({});
   const [explore, setExplore] = useState<{ base: number; moves: string[] } | null>(null);
   const [orientation, setOrientation] = useState(user);
-  const [tab, setTab] = useState<'plans' | 'sources'>('plans');
   const [adding, setAdding] = useState<null | { line: string[]; comments?: Record<number, string>; extra?: string[][] }>(null);
   const [revealed, setRevealed] = useState(false);
   const [misses, setMisses] = useState<Record<string, number>>({});
@@ -858,10 +857,14 @@ function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; 
                 })}
               </div>
               {br.status === 'error' && <p className="muted xsmall">Some replies couldn’t be loaded from the Lichess explorer ({br.error}).</p>}
-              <div className="lines-source">
-                <span className="muted xsmall">Replies based on:</span>
-                <DbPicker compact />
-              </div>
+              <details className="lines-source-fold">
+                <summary className="muted xsmall">Where do these replies come from?</summary>
+                <p className="muted xsmall">The replies are the moves most often played in real games at this point.</p>
+                <div className="lines-source">
+                  <span className="muted xsmall">Use games from:</span>
+                  <DbPicker compact />
+                </div>
+              </details>
             </div>
           )}
 
@@ -894,57 +897,46 @@ function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; 
             />
           </div>
 
-          <div className="card tight">
-            <Tabs
-              value={tab}
-              onChange={setTab}
-              options={[
-                { value: 'plans', label: 'Typical plans' },
-                { value: 'sources', label: 'Sources' },
-              ]}
-            />
-            {tab === 'plans' ? (
-              <div className="plans">
-                {chapter.watchOut && (
-                  <div className="notice notice-warn small">
-                    <Icon name="alert" size={16} />
-                    <div>{chapter.watchOut}</div>
-                  </div>
-                )}
-                <div className="plan-cols">
-                  <div>
-                    <h4>
-                      <span className="dot side-w" /> White’s plans
-                    </h4>
-                    <ul>
-                      {chapter.plans.white.map((p) => (
-                        <li key={p}>{p}</li>
-                      ))}
-                    </ul>
-                  </div>
-                  <div>
-                    <h4>
-                      <span className="dot side-b" /> Black’s plans
-                    </h4>
-                    <ul>
-                      {chapter.plans.black.map((p) => (
-                        <li key={p}>{p}</li>
-                      ))}
-                    </ul>
-                  </div>
+          <Section id="lesson-plans" title="Typical plans" icon="bulb" summary="What each side aims for">
+            <div className="plans">
+              {chapter.watchOut && (
+                <div className="notice notice-warn small">
+                  <Icon name="alert" size={16} />
+                  <div>{chapter.watchOut}</div>
                 </div>
-                <p className="muted small">Plans describe common, well-documented approaches – not the only good moves.</p>
+              )}
+              <div className="plan-cols">
+                <div>
+                  <h4>
+                    <span className="dot side-w" /> White’s plans
+                  </h4>
+                  <ul>
+                    {chapter.plans.white.map((p) => (
+                      <li key={p}>{p}</li>
+                    ))}
+                  </ul>
+                </div>
+                <div>
+                  <h4>
+                    <span className="dot side-b" /> Black’s plans
+                  </h4>
+                  <ul>
+                    {chapter.plans.black.map((p) => (
+                      <li key={p}>{p}</li>
+                    ))}
+                  </ul>
+                </div>
               </div>
-            ) : (
-              <div>
-                <p className="muted small">
-                  Notes in this chapter are written for this site and checked against these references. Moves marked “master games” in
-                  Long and Deep lines come from the Lichess Masters database (most-played move at each step).
-                </p>
-                <SourceList ids={chapter.sources} />
-              </div>
-            )}
-          </div>
+              <p className="muted small">Plans describe common, well-documented approaches – not the only good moves.</p>
+            </div>
+          </Section>
+          <Section id="lesson-sources" title="Sources" icon="book" summary={`${chapter.sources.length} references`}>
+            <p className="muted small">
+              Notes in this chapter are written for this site and checked against these references. Moves marked “master games” in
+              Long and Deep lines come from the Lichess Masters database (most-played move at each step).
+            </p>
+            <SourceList ids={chapter.sources} />
+          </Section>
         </div>
       </div>
 

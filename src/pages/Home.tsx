@@ -1,16 +1,33 @@
 import { OPENINGS, getOpening } from '../data/openings';
 import { getLesson } from '../data/lessons';
+import { TOPICS } from '../data/endgames';
 import { Board } from '../components/Board';
-import { Icon, LinkButton, SideBadge, Tag } from '../components/ui';
+import { Icon, LinkButton, Section, SideBadge, Tag } from '../components/ui';
 import { fenAfter } from '../lib/chess';
-import { allLines, isDue, mastery, trainKey, useStore } from '../lib/store';
+import { allLines, isDue, trainKey, useStore } from '../lib/store';
 import { href } from '../lib/router';
 
 const STEPS = [
-  { n: 1, icon: 'book', title: 'Find an opening', text: 'Browse the library and compare variations by theory load, difficulty and real results.', to: '#/library' },
-  { n: 2, icon: 'bulb', title: 'Learn it', text: 'Guided lessons on the board, with arrows and short explanations of the ideas.', to: '#/library' },
-  { n: 3, icon: 'tree', title: 'Build your repertoire', text: 'Add lines from lessons or play your own moves with master statistics alongside.', to: '#/repertoire' },
-  { n: 4, icon: 'target', title: 'Train it', text: 'Recall your moves from memory. Mistakes come back sooner; known lines less often.', to: '#/train' },
+  { icon: 'book', title: 'Pick an opening', text: 'Browse the library. Each opening shows how hard it is and how often it’s played.' },
+  { icon: 'bulb', title: 'Learn it', text: 'A guided lesson: you play the moves, with arrows and a short reason for each.' },
+  { icon: 'tree', title: 'Save it', text: 'Add the lines to your repertoire – your personal list of moves, sorted in folders.' },
+  { icon: 'target', title: 'Train it', text: 'Play your moves from memory a few minutes a day. Mistakes come back sooner.' },
+];
+
+const TILES = [
+  { to: '#/library', icon: 'book', title: 'Learn an opening', text: `Guided lessons for ${OPENINGS.length} openings` },
+  { to: '#/train', icon: 'target', title: 'Train my moves', text: 'Play your saved lines from memory' },
+  { to: '#/endgames', icon: 'flag', title: 'Practise endgames', text: `${TOPICS.length} must-know endings, step by step` },
+  { to: '#/quiz', icon: 'spark', title: 'Find my openings', text: '11 quick questions → openings that suit you' },
+];
+
+const MORE_LINKS = [
+  { to: '#/traps', icon: 'alert', label: 'Opening traps' },
+  { to: '#/masters', icon: 'crown', label: 'How masters play' },
+  { to: '#/courses', icon: 'file', label: 'Free courses' },
+  { to: '#/explorer', icon: 'compass', label: 'Explorer' },
+  { to: '#/discover', icon: 'star', label: 'Openings by style' },
+  { to: '#/games', icon: 'chart', label: 'Check my games' },
 ];
 
 export function HomePage() {
@@ -22,137 +39,182 @@ export function HomePage() {
   const lastOpening = lastLesson && getOpening(lastLesson[0]);
   const lastChapter = lastOpening && getLesson(lastOpening.id)?.chapters.find((c) => c.id === lastLesson![1].lastChapter);
 
-  const repStats = s.repertoires.map((r) => {
-    const lines = allLines(r.root);
-    let due = 0,
-      known = 0;
-    for (const l of lines) {
-      const p = s.training[trainKey(r.id, l)];
-      if (isDue(p)) due++;
-      if (mastery(p) === 'known') known++;
-    }
-    return { r, lines: lines.length, due, known };
-  });
-  const totalDue = repStats.reduce((a, b) => a + b.due, 0);
-
-  const featured = ['caro-kann', 'italian', 'london'].map((id) => getOpening(id)!);
+  let due = 0;
+  for (const r of s.repertoires) for (const l of allLines(r.root)) if (isDue(s.training[trainKey(r.id, l)])) due++;
+  const egStarted = Object.keys(s.endgames ?? {}).length > 0;
+  const isNew = !lastChapter && !egStarted && s.repertoires.every((r) => r.example);
+  const featured = ['italian', 'caro-kann', 'london'].map((id) => getOpening(id)!);
 
   return (
-    <div className="page">
-      <section className="hero">
-        <div className="hero-text">
-          <h1>Learn chess openings you’ll actually remember.</h1>
+    <div className="page home">
+      <section className="home-hero">
+        <div className="home-hero-text">
+          <h1>{isNew ? 'Learn chess openings you’ll actually remember.' : 'Welcome back.'}</h1>
           <p className="lead">
-            Pick an opening, learn the ideas behind it in a guided lesson, add the lines to your repertoire, then practise
-            until you can play them from memory.
+            {isNew
+              ? 'Learn an opening with a short guided lesson, save the moves, then practise them for a few minutes a day.'
+              : 'Here’s what to do next.'}
           </p>
-          <div className="hero-cta">
-            <LinkButton href="#/library" variant="primary" size="lg" icon="book">
-              Browse openings
-            </LinkButton>
-            <LinkButton href="#/train" size="lg" icon="target">
-              {totalDue > 0 ? `Train ${totalDue} due line${totalDue > 1 ? 's' : ''}` : 'Train your repertoire'}
-            </LinkButton>
-          </div>
+          <NextStep due={due} lastOpening={lastOpening} lastChapter={lastChapter} isNew={isNew} />
         </div>
-        <div className="hero-board" aria-hidden>
-          <Board preview fen={fenAfter('e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5'.split(' '))} orientation="w" shapes={[{ orig: 'f5', dest: 'e4', brush: 'red' }, { orig: 'c6', dest: 'd5', brush: 'green' }]} lastMove={['c8', 'f5']} />
+        <div className="home-hero-board" aria-hidden>
+          <Board
+            preview
+            fen={fenAfter('e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5'.split(' '))}
+            orientation="w"
+            shapes={[{ orig: 'f5', dest: 'e4', brush: 'red' }, { orig: 'c6', dest: 'd5', brush: 'green' }]}
+            lastMove={['c8', 'f5']}
+          />
         </div>
       </section>
 
-      {(lastChapter || s.repertoires.length > 0) && (
-        <section className="section">
-          <h2>Pick up where you left off</h2>
+      <section>
+        <h2 className="home-h2">What would you like to do?</h2>
+        <div className="home-tiles">
+          {TILES.map((t) => (
+            <a key={t.to} className="home-tile" href={t.to}>
+              <span className="ht-icon">
+                <Icon name={t.icon} size={22} />
+              </span>
+              <span className="ht-text">
+                <strong>{t.title}</strong>
+                <span className="muted small">{t.text}</span>
+              </span>
+              {t.to === '#/train' && due > 0 && <span className="rb-due">{due} due</span>}
+              <Icon name="right" size={16} className="ht-arrow" />
+            </a>
+          ))}
+        </div>
+        <div className="home-more">
+          <span className="muted small nowrap">Also here:</span>
+          {MORE_LINKS.map((l) => (
+            <a key={l.to} href={l.to} className="chip">
+              <Icon name={l.icon} size={14} /> {l.label}
+            </a>
+          ))}
+        </div>
+      </section>
+
+      <div className="home-folds">
+        <Section id="home-how" title="How this site works" icon="info" summary="4 simple steps" defaultOpen={isNew}>
+          <ol className="how-steps">
+            {STEPS.map((st, i) => (
+              <li key={st.title}>
+                <span className="how-num">{i + 1}</span>
+                <span>
+                  <strong>{st.title}</strong>
+                  <span className="muted block small">{st.text}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+        </Section>
+
+        <Section
+          id="home-start"
+          title="Good first openings"
+          icon="star"
+          summary="Easy to learn, played everywhere"
+          defaultOpen={isNew}
+          actions={
+            <a href="#/library" className="link small nowrap">
+              See all
+            </a>
+          }
+        >
           <div className="grid cols-3">
-            {lastChapter && lastOpening && (
-              <a className="card card-link" href={href(`/lesson/${lastOpening.id}`, { chapter: lastChapter.id })}>
-                <div className="card-kicker">
-                  <Icon name="bulb" size={15} /> Continue lesson
+            {featured.map((o) => (
+              <a key={o.id} className="card card-link opening-mini" href={`#/opening/${o.id}`}>
+                <div className="row-gap">
+                  <SideBadge side={o.side} />
+                  <Tag tone="muted">{o.level}</Tag>
                 </div>
-                <div className="card-title">{lastOpening.name}</div>
-                <div className="muted">{lastChapter.title}</div>
-              </a>
-            )}
-            {repStats.slice(0, lastChapter ? 2 : 3).map(({ r, lines, due, known }) => (
-              <a key={r.id} className="card card-link" href={href('/train', { rep: r.id })}>
-                <div className="card-kicker">
-                  <Icon name="target" size={15} /> {due > 0 ? `${due} line${due > 1 ? 's' : ''} due` : 'Up to date'}
-                </div>
-                <div className="card-title">{r.name}</div>
-                <div className="muted row-gap">
-                  <SideBadge side={r.side} /> {lines} lines · {known} known well
-                </div>
+                <div className="card-title">{o.name}</div>
+                <p className="muted clamp-2">{o.summary}</p>
               </a>
             ))}
           </div>
-        </section>
-      )}
+        </Section>
+      </div>
+    </div>
+  );
+}
 
-      {!lastChapter && (
-        <section className="section">
-          <h2>New here? Pick one way to begin</h2>
-          <div className="grid cols-3 begin-grid">
-            <a className="card card-link begin" href="#/quiz">
-              <span className="begin-icon"><Icon name="spark" size={20} /></span>
-              <span>
-                <span className="card-title">Not sure what to play?</span>
-                <span className="muted block">Answer 11 quick questions and get openings that suit you.</span>
-              </span>
-            </a>
-            <a className="card card-link begin" href="#/opening/italian">
-              <span className="begin-icon"><Icon name="book" size={20} /></span>
-              <span>
-                <span className="card-title">Learn your first opening</span>
-                <span className="muted block">The Italian Game is a classic first opening for White, taught in 4 short chapters.</span>
-              </span>
-            </a>
-            <a className="card card-link begin" href="#/endgames">
-              <span className="begin-icon"><Icon name="flag" size={20} /></span>
-              <span>
-                <span className="card-title">Master the basics</span>
-                <span className="muted block">Learn to checkmate with a queen or rook and win with a single pawn.</span>
-              </span>
-            </a>
-          </div>
-        </section>
-      )}
+/** One clear thing to do next: train due lines, finish a lesson, or start the first one. */
+function NextStep({
+  due,
+  lastOpening,
+  lastChapter,
+  isNew,
+}: {
+  due: number;
+  lastOpening?: ReturnType<typeof getOpening>;
+  lastChapter?: { id: string; title: string };
+  isNew: boolean;
+}) {
+  const batch = Math.min(due, 10);
+  const minutes = Math.max(1, Math.round(batch * 0.5));
+  const resume = lastOpening && lastChapter ? href(`/lesson/${lastOpening.id}`, { chapter: lastChapter.id }) : null;
 
-      <section className="section">
-        <h2>How it works</h2>
-        <div className="grid cols-4 steps">
-          {STEPS.map((st) => (
-            <a key={st.n} className="card card-link step" href={st.to}>
-              <div className="step-num">{st.n}</div>
-              <div className="step-icon">
-                <Icon name={st.icon} size={20} />
-              </div>
-              <div className="card-title">{st.title}</div>
-              <p className="muted">{st.text}</p>
-            </a>
-          ))}
+  if (isNew)
+    return (
+      <div className="next-step">
+        <LinkButton href="#/opening/italian" variant="primary" size="lg" icon="play">
+          Start your first lesson
+        </LinkButton>
+        <a href="#/library" className="link">
+          or browse all openings
+        </a>
+      </div>
+    );
+
+  if (due > 0)
+    return (
+      <div className="next-step card">
+        <div className="ns-text">
+          <span className="kicker">Today</span>
+          <strong>
+            {due} line{due > 1 ? 's' : ''} to review
+          </strong>
+          <span className="muted small">
+            About {minutes} minute{minutes > 1 ? 's' : ''} for {batch === due ? 'all of them' : `the first ${batch}`}.
+          </span>
         </div>
-      </section>
-
-      <section className="section">
-        <div className="section-head">
-          <h2>Good places to start</h2>
-          <a href="#/library" className="link">
-            All {OPENINGS.length} openings <Icon name="right" size={15} />
+        <LinkButton href="#/train" variant="primary" size="lg" icon="play">
+          Start training
+        </LinkButton>
+        {resume && (
+          <a href={resume} className="ns-alt small">
+            Or continue your lesson: {lastOpening!.name} – {lastChapter!.title} →
           </a>
+        )}
+      </div>
+    );
+
+  if (resume)
+    return (
+      <div className="next-step card">
+        <div className="ns-text">
+          <span className="kicker">Continue your lesson</span>
+          <strong>{lastOpening!.name}</strong>
+          <span className="muted small">{lastChapter!.title}</span>
         </div>
-        <div className="grid cols-3">
-          {featured.map((o) => (
-            <a key={o.id} className="card card-link opening-mini" href={`#/opening/${o.id}`}>
-              <div className="row-gap">
-                <SideBadge side={o.side} />
-                <Tag tone="muted">{o.level}</Tag>
-              </div>
-              <div className="card-title">{o.name}</div>
-              <p className="muted clamp-3">{o.summary}</p>
-            </a>
-          ))}
-        </div>
-      </section>
+        <LinkButton href={resume} variant="primary" size="lg" icon="play">
+          Continue
+        </LinkButton>
+      </div>
+    );
+
+  return (
+    <div className="next-step card">
+      <div className="ns-text">
+        <span className="kicker">All caught up</span>
+        <strong>Nothing to review today</strong>
+        <span className="muted small">Learn something new, or practise an endgame.</span>
+      </div>
+      <LinkButton href="#/library" variant="primary" size="lg" icon="book">
+        Learn a new opening
+      </LinkButton>
     </div>
   );
 }

@@ -65,8 +65,7 @@ function Browse() {
         <div>
           <h1>Endgames</h1>
           <p className="lead">
-            Interactive lessons and practice for the endgames every player should know. Every position is checked against the Lichess endgame
-            tablebase, so the verdicts are exact.
+            Learn the endings every player needs, one step at a time. Follow the path from 1 to 4, or pick any topic below.
           </p>
         </div>
       </div>
@@ -115,6 +114,11 @@ function Browse() {
         </div>
       </section>
 
+      <details className="eg-filter-fold" open={cat !== 'all' || level !== 0 || hideDone}>
+        <summary>
+          <Icon name="sliders" size={15} /> Filter topics
+          {(cat !== 'all' || level !== 0 || hideDone) && <span className="rb-due">on</span>}
+        </summary>
       <div className="eg-filters">
         <div className="chips chips-scroll">
           <button className={`chip ${cat === 'all' ? 'active' : ''}`} onClick={() => setCat('all')}>
@@ -139,6 +143,7 @@ function Browse() {
           </label>
         </div>
       </div>
+      </details>
 
       {list.length === 0 && <p className="muted">No topics match these filters.</p>}
       {([1, 2, 3, 4] as const).map((st) => {

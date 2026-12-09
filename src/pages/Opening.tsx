@@ -6,7 +6,7 @@ import { Board } from '../components/Board';
 import { MoveList, useArrowKeys } from '../components/MoveList';
 import { AddToRepertoireDialog } from '../components/AddToRepertoire';
 import { StatsExplainer } from '../components/ExplorerPanel';
-import { Button, Dots, EmptyState, GamesCount, Icon, InfoTip, LinkButton, ResultBar, SideBadge, Spinner, Tag } from '../components/ui';
+import { Button, Dots, EmptyState, GamesCount, Icon, InfoTip, LinkButton, ResultBar, Section, SideBadge, Spinner, Tag } from '../components/ui';
 import { fenAfter, formatLine, lastMoveSquares } from '../lib/chess';
 import { MIN_RELIABLE_GAMES, useMasters } from '../lib/explorer';
 import { href, movesParam } from '../lib/router';
@@ -213,18 +213,16 @@ export function OpeningPage({ id }: { id?: string }) {
         </div>
 
         <div className="opening-main">
-          <section className="card">
-            <h2 className="h3">Key ideas</h2>
+          <Section id="op-ideas" title="Key ideas" icon="bulb" summary={`${opening.ideas.length} ideas`} defaultOpen>
             <ul className="ideas">
               {opening.ideas.map((i) => (
                 <li key={i}>{i}</li>
               ))}
             </ul>
-          </section>
+          </Section>
 
-          <section className="card">
-            <div className="panel-head">
-              <h2 className="h3">Variations – which line do you want to play?</h2>
+          <Section id="op-vars" title="Variations" icon="layers" summary={`${opening.variations.length} ways the game can go`} defaultOpen>
+            <div className="panel-head var-tools">
               <label className="sort">
                 <span className="muted small">Sort by</span>
                 <select className="select sm" value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
@@ -302,11 +300,10 @@ export function OpeningPage({ id }: { id?: string }) {
                 );
               })}
             </div>
-          </section>
+          </Section>
 
           {lesson && (
-            <section className="card">
-              <h2 className="h3">Lesson chapters</h2>
+            <Section id="op-chapters" title="Lesson chapters" icon="play" summary={`${done}/${total} done`} defaultOpen>
               <ol className="chapter-list">
                 {lesson.chapters.map((c) => {
                   const isDone = progress?.completed.includes(c.id);
@@ -324,30 +321,33 @@ export function OpeningPage({ id }: { id?: string }) {
                   );
                 })}
               </ol>
-            </section>
+            </Section>
           )}
 
           {courses.length > 0 && (
-            <section className="card">
-              <div className="panel-head">
-                <h2 className="h3">Free courses by strong players</h2>
-                <a href="#/courses" className="link small">
-                  All courses <Icon name="right" size={14} />
+            <Section
+              id="op-courses"
+              title="Free courses by strong players"
+              icon="file"
+              summary={`${courses.length} course${courses.length > 1 ? 's' : ''}`}
+              actions={
+                <a href="#/courses" className="link small nowrap">
+                  All courses
                 </a>
-              </div>
+              }
+            >
               <p className="muted small">Studies by titled players on Lichess. Add one to your repertoire in a click.</p>
               <div className="course-list-compact">
                 {courses.map((c) => (
                   <CourseCard key={c.id} c={c} compact />
                 ))}
               </div>
-            </section>
+            </Section>
           )}
 
-          <section className="card">
-            <h2 className="h3">Sources &amp; further reading</h2>
+          <Section id="op-sources" title="Sources & further reading" icon="book" summary={`${opening.sources.length} sources`}>
             <SourceList ids={opening.sources} />
-          </section>
+          </Section>
         </div>
       </div>
 

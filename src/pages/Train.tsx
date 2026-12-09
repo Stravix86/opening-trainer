@@ -1,8 +1,9 @@
+import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { DrawShape } from '@lichess-org/chessground/draw';
 import type { Key } from '@lichess-org/chessground/types';
 import { Board, parseShapes } from '../components/Board';
-import { Button, EmptyState, Icon, LinkButton, Modal, SideBadge } from '../components/ui';
+import { Button, EmptyState, Icon, LinkButton, Modal, Section, SideBadge } from '../components/ui';
 import { fenAfter, formatLine, lastMoveSquares, sanSquares, sideAtPly, sideName, tryMove, type Side } from '../lib/chess';
 import { nameLine, positionName } from '../lib/libraryIndex';
 import { href, parseMovesParam, replaceQuery, useRoute } from '../lib/router';
@@ -161,26 +162,19 @@ export function TrainPage() {
       <div className="page-head compact">
         <div>
           <h1>Train</h1>
-          <p className="lead hide-mobile">Play your lines from memory, a few at a time. The other side’s moves are played for you.</p>
+          <p className="lead">Play your saved moves from memory. The other side’s moves are played for you.</p>
         </div>
       </div>
 
-      <button className="scope-picker" onClick={() => setPicker(true)} aria-label="Choose what to train">
-        <Icon name="folder-open" size={20} />
-        <span className="rs-text">
-          <span className="rs-path">Training from · {label.path}</span>
-          <strong className="clamp-1">{label.name}</strong>
-        </span>
-        <span className="scope-change">Change</span>
-        <Icon name="down" size={16} />
-      </button>
-
       {items.length === 0 ? (
-        <EmptyState icon="tree" title="Nothing here yet" action={<LinkButton href={`#/repertoire/${selected[0]?.id ?? ''}`}>Add moves</LinkButton>}>
-          This repertoire has no lines yet. Add some before training.
-        </EmptyState>
+        <>
+          <ScopeLine label={label} onChange={() => setPicker(true)} />
+          <EmptyState icon="tree" title="Nothing here yet" action={<LinkButton href={`#/repertoire/${selected[0]?.id ?? ''}`}>Add moves</LinkButton>}>
+            This repertoire has no lines yet. Add some before training.
+          </EmptyState>
+        </>
       ) : (
-        <TrainOverview items={items} size={size} setSize={setSize} onStart={setSession} />
+        <TrainOverview items={items} size={size} setSize={setSize} onStart={setSession} scope={<ScopeLine label={label} onChange={() => setPicker(true)} />} />
       )}
 
       {picker && (
@@ -196,6 +190,17 @@ export function TrainPage() {
         </Modal>
       )}
     </div>
+  );
+}
+
+function ScopeLine({ label, onChange }: { label: { path: string; name: string }; onChange: () => void }) {
+  return (
+    <button className="scope-line" onClick={onChange} aria-label="Choose what to train">
+      <Icon name="folder-open" size={16} />
+      <span className="muted">Training:</span>
+      <strong className="clamp-1">{label.name}</strong>
+      <span className="scope-change">Change</span>
+    </button>
   );
 }
 
@@ -249,8 +254,19 @@ function ScopePicker({ reps, scope, onPick }: { reps: Repertoire[]; scope: Scope
   );
 }
 
-function TrainOverview({ items, size, setSize, onStart }: { items: Row[]; size: number; setSize: (n: number) => void; onStart: (it: Item[]) => void }) {
-  const [explain, setExplain] = useState(false);
+function TrainOverview({
+  items,
+  size,
+  setSize,
+  onStart,
+  scope,
+}: {
+  items: Row[];
+  size: number;
+  setSize: (n: number) => void;
+  onStart: (it: Item[]) => void;
+  scope: React.ReactNode;
+}) {
   const counts = { new: 0, struggling: 0, learning: 0, known: 0 } as Record<Mastery, number>;
   for (const it of items) counts[mastery(it.p)]++;
   const queue = sessionOrder(items);
@@ -267,21 +283,58 @@ function TrainOverview({ items, size, setSize, onStart }: { items: Row[]; size: 
   const shuffle = <T,>(a: T[]) => a.map((x) => [Math.random(), x] as const).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
   const total = items.length;
   const SEG: Mastery[] = ['known', 'learning', 'struggling', 'new'];
+  const minutes = Math.max(1, Math.round(next.length * 0.5));
 
   return (
     <>
-      <section className="card session-card">
+      <section className="card train-hero">
         {queue.length > 0 ? (
           <>
-            <div className="today-top">
-              <div>
-                <div className="kicker">Today</div>
-                <div className="session-title">
-                  <span className="big-num">{queue.length}</span> line{queue.length > 1 ? 's' : ''} waiting
+            <div className="th-main">
+              <div className="th-text">
+                <span className="kicker">Ready now</span>
+                <div className="th-title">
+                  <span className="big-num">{queue.length}</span> line{queue.length > 1 ? 's' : ''} to practise
+                </div>
+                <div className="session-mix">
+                  {nextCounts.fix > 0 && <span className="mix m-struggling">{nextCounts.fix} to fix</span>}
+                  {nextCounts.review > 0 && <span className="mix m-learning">{nextCounts.review} to review</span>}
+                  {nextCounts.new > 0 && <span className="mix m-new">{nextCounts.new} new</span>}
                 </div>
               </div>
-              <div className="session-size" role="group" aria-label="Lines per session">
-                <span className="muted small">Per session</span>
+              <div className="th-go">
+                <Button variant="primary" size="lg" icon="play" onClick={() => onStart(next)}>
+                  Start {next.length < queue.length ? `${next.length} lines` : 'training'}
+                </Button>
+                <span className="muted small">
+                  About {minutes} min{queue.length > next.length ? ` · ${queue.length - next.length} more after` : ''}
+                </span>
+              </div>
+            </div>
+          </>
+        ) : (
+          <div className="th-main">
+            <div className="th-text">
+              <span className="kicker">All caught up</span>
+              <div className="th-title">Nothing to review right now</div>
+              <span className="muted small">{upcoming ? `Next review ${relDue(upcoming.p)}.` : ''} Extra practice never hurts.</span>
+            </div>
+            <div className="th-go">
+              <Button size="lg" icon="retry" onClick={() => onStart(shuffle(items).slice(0, size || items.length))}>
+                Practise anyway
+              </Button>
+            </div>
+          </div>
+        )}
+        <div className="th-foot">
+          {scope}
+          <details className="th-options">
+            <summary>
+              <Icon name="sliders" size={15} /> Options
+            </summary>
+            <div className="th-options-body">
+              <div className="th-opt">
+                <span className="small">Lines per session</span>
                 <div className="seg seg-sm">
                   {SIZES.map((n) => (
                     <button key={n} className={size === n ? 'active' : ''} onClick={() => setSize(n)}>
@@ -290,50 +343,30 @@ function TrainOverview({ items, size, setSize, onStart }: { items: Row[]; size: 
                   ))}
                 </div>
               </div>
-            </div>
-            <div className="session-mix">
-              {nextCounts.fix > 0 && <span className="mix m-struggling">{nextCounts.fix} to fix</span>}
-              {nextCounts.review > 0 && <span className="mix m-learning">{nextCounts.review} to review</span>}
-              {nextCounts.new > 0 && <span className="mix m-new">{nextCounts.new} new</span>}
-              {queue.length > next.length && <span className="muted small">· {queue.length - next.length} more after this</span>}
-            </div>
-            <Button variant="primary" size="lg" icon="play" className="session-go" onClick={() => onStart(next)}>
-              Start {next.length} line{next.length > 1 ? 's' : ''}
-            </Button>
-            <div className="session-alt small">
-              {weak.length > 0 && (
-                <button className="linkish" onClick={() => onStart(weak)}>
-                  Only my weak lines ({weak.length})
-                </button>
-              )}
-              <button className="linkish" onClick={() => onStart(shuffle(items).slice(0, size || items.length))}>
-                Random mix
-              </button>
-            </div>
-          </>
-        ) : (
-          <div className="today-done">
-            <Icon name="check" size={26} />
-            <div className="grow">
-              <strong>All caught up</strong>
-              <div className="muted small">
-                {upcoming ? `Next review ${relDue(upcoming.p)}.` : 'Nothing is due right now.'} Extra practice is always fine.
+              <div className="th-opt">
+                <span className="small">Other ways to practise</span>
+                <div className="btn-row">
+                  {weak.length > 0 && (
+                    <Button size="sm" onClick={() => onStart(weak)}>
+                      Only weak lines ({weak.length})
+                    </Button>
+                  )}
+                  <Button size="sm" onClick={() => onStart(shuffle(items).slice(0, size || items.length))}>
+                    Random mix
+                  </Button>
+                </div>
               </div>
             </div>
-            <Button icon="retry" onClick={() => onStart(shuffle(items).slice(0, size || items.length))}>
-              Practise {size && size < items.length ? size : 'all'}
-            </Button>
-          </div>
-        )}
+          </details>
+        </div>
       </section>
 
-      <section className="card tight progress-card">
-        <div className="panel-head">
-          <h3>Progress</h3>
-          <button className="linkish small" onClick={() => setExplain(!explain)} aria-expanded={explain}>
-            <Icon name="info" size={14} /> How reviews work
-          </button>
-        </div>
+      <Section
+        id="train-progress"
+        title="Your progress"
+        icon="chart"
+        summary={`${counts.known} of ${total} known well`}
+      >
         <div className="stackbar" aria-label="Progress by line">
           {SEG.map((m) => counts[m] > 0 && <span key={m} className={`sb-seg m-${m}`} style={{ flexGrow: counts[m] }} title={`${MASTERY_LABEL[m]}: ${counts[m]}`} />)}
         </div>
@@ -343,17 +376,13 @@ function TrainOverview({ items, size, setSize, onStart }: { items: Row[]; size: 
               <i className={`rl-dot m-${m}`} /> {MASTERY_LABEL[m]} <strong>{counts[m]}</strong>
             </span>
           ))}
-          <span className="muted">of {total}</span>
         </div>
-        {explain && (
-          <p className="small muted srs-text">
-            Each line moves up a stage every time you play it from memory without a mistake, and waits longer before it comes back:{' '}
-            {INTERVAL_DAYS.slice(1).map((d, i) => `stage ${i + 1} → ${d} day${d > 1 ? 's' : ''}`).join(', ')}. A mistake (or revealing the
-            answer) sends it back to stage 0. A line counts as <strong>Known well</strong> from stage 3. Sessions start with lines to fix,
-            then reviews, then new lines.
-          </p>
-        )}
-      </section>
+        <p className="small muted srs-text">
+          <strong>How it works:</strong> every time you play a line without a mistake it moves up a stage and comes back later (
+          {INTERVAL_DAYS.slice(1).map((d) => `${d} day${d > 1 ? 's' : ''}`).join(', ')}). A mistake sends it back to the start, so weak
+          lines come back sooner. A line counts as <strong>Known well</strong> from stage 3.
+        </p>
+      </Section>
 
       <LineGroups items={items} onStart={onStart} />
     </>
@@ -392,12 +421,7 @@ function LineGroups({ items, onStart }: { items: Row[]; onStart: (it: Item[]) =>
   ];
 
   return (
-    <section className="card tight">
-      <div className="panel-head">
-        <h3>
-          Your lines <span className="muted small">· {items.length} in {new Set(named.map((n) => n.group)).size} openings</span>
-        </h3>
-      </div>
+    <Section id="train-lines" title="All your lines" icon="layers" summary={`${items.length} lines in ${new Set(named.map((n) => n.group)).size} openings`}>
       <div className="lines-tools">
         <label className="search search-sm">
           <Icon name="search" size={15} />
@@ -461,7 +485,7 @@ function LineGroups({ items, onStart }: { items: Row[]; onStart: (it: Item[]) =>
           );
         })}
       </div>
-    </section>
+    </Section>
   );
 }
 

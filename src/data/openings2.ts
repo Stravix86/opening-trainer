@@ -224,9 +224,9 @@ export const MORE_OPENINGS: Opening[] = [
     variations: [
       {
         id: 'open-catalan',
-        name: 'Open Catalan (4...dxc4)',
-        eco: 'E04–E05',
-        moves: 'd4 Nf6 c4 e6 g3 d5 Bg2 dxc4',
+        name: 'Open Catalan (...dxc4)',
+        eco: 'E05',
+        moves: 'd4 Nf6 c4 e6 g3 d5 Bg2 Be7 Nf3 O-O O-O dxc4',
         summary: 'Black takes the pawn and tries to hold it with ...a6 and ...b5. White wins it back and keeps diagonal pressure.',
         ratings: r(4, 4, 3, 4, 2),
         tags: ['Positional', 'Long-term pressure'],
