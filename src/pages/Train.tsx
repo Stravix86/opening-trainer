@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { DrawShape } from '@lichess-org/chessground/draw';
 import type { Key } from '@lichess-org/chessground/types';
 import { Board, parseShapes } from '../components/Board';
-import { Button, EmptyState, Icon, LinkButton, SideBadge, Tabs } from '../components/ui';
+import { Button, EmptyState, Icon, LinkButton, Modal, SideBadge } from '../components/ui';
 import { fenAfter, formatLine, lastMoveSquares, sanSquares, sideAtPly, sideName, tryMove, type Side } from '../lib/chess';
 import { nameLine, positionName } from '../lib/libraryIndex';
 import { href, parseMovesParam, replaceQuery, useRoute } from '../lib/router';
@@ -56,17 +56,53 @@ function Stage({ p }: { p?: LineProgress }) {
   );
 }
 
+type Row = Item & { p?: LineProgress };
+type Scope = 'all' | 'w' | 'b' | string; // 'all', a side, 'w/Folder', or a repertoire id
+const SIZE_KEY = 'ot.sessionSize';
+const SIZES = [5, 10, 20, 0] as const; // 0 = all
+
+function scopeReps(reps: Repertoire[], scope: Scope): Repertoire[] {
+  if (scope === 'all') return reps;
+  if (scope === 'w' || scope === 'b') return reps.filter((r) => r.side === scope);
+  if (/^[wb]\//.test(scope)) return reps.filter((r) => r.side === scope[0] && r.folder === scope.slice(2));
+  return reps.filter((r) => r.id === scope);
+}
+function scopeLabel(reps: Repertoire[], scope: Scope): { path: string; name: string } {
+  if (scope === 'all') return { path: 'Everything', name: 'All repertoires' };
+  if (scope === 'w' || scope === 'b') return { path: sideName(scope), name: `All ${sideName(scope)} repertoires` };
+  if (/^[wb]\//.test(scope)) return { path: sideName(scope[0] as Side), name: scope.slice(2) };
+  const r = reps.find((x) => x.id === scope);
+  return r ? { path: `${sideName(r.side)}${r.folder ? ` / ${r.folder}` : ''}`, name: r.name } : { path: '', name: 'Repertoire' };
+}
+
+const PRIORITY: Record<Mastery, number> = { struggling: 0, learning: 1, known: 2, new: 3 };
+/** Lines to fix first, then reviews (oldest first), then new lines. */
+function sessionOrder(rows: Row[]): Row[] {
+  return rows
+    .filter((it) => isDue(it.p))
+    .sort((a, b) => PRIORITY[mastery(a.p)] - PRIORITY[mastery(b.p)] || (a.p?.due ?? 0) - (b.p?.due ?? 0));
+}
+
 export function TrainPage() {
   const route = useRoute();
   const reps = useStore((s) => s.repertoires);
   const training = useStore((s) => s.training);
-  const repParam = route.query.get('rep') ?? 'all';
+  const scope: Scope = route.query.get('rep') ?? 'all';
   const lineParam = parseMovesParam(route.query.get('line'));
   const [session, setSession] = useState<Item[] | null>(null);
-  const [filter, setFilter] = useState<'all' | Mastery | 'due'>('all');
+  const [picker, setPicker] = useState(false);
+  const [size, setSizeState] = useState<number>(() => {
+    const raw = localStorage.getItem(SIZE_KEY);
+    const v = raw === null ? NaN : Number(raw);
+    return SIZES.includes(v as (typeof SIZES)[number]) ? v : 10;
+  });
+  const setSize = (n: number) => {
+    setSizeState(n);
+    localStorage.setItem(SIZE_KEY, String(n));
+  };
 
-  const selected = repParam === 'all' ? reps : reps.filter((r) => r.id === repParam);
-  const items: (Item & { p?: LineProgress })[] = useMemo(
+  const selected = useMemo(() => scopeReps(reps, scope), [reps, scope]);
+  const items: Row[] = useMemo(
     () =>
       selected.flatMap((r) =>
         allLines(r.root).map((line) => ({ repId: r.id, repName: r.name, side: r.side, line, p: training[trainKey(r.id, line)] })),
@@ -78,16 +114,15 @@ export function TrainPage() {
   const started = useRef(false);
   useEffect(() => {
     if (started.current || !lineParam.length) return;
-    const rep = reps.find((r) => r.id === repParam);
+    const rep = reps.find((r) => r.id === scope);
     if (!rep) return;
     started.current = true;
     // the requested line may be a prefix of stored lines: train every line that starts with it
     const key = lineParam.join(' ');
-    const matches = allLines(rep.root).filter((l) => l.join(' ').startsWith(key));
-    const lines = matches.length ? matches : [];
+    const lines = allLines(rep.root).filter((l) => l.join(' ').startsWith(key));
     if (lines.length) setSession(lines.map((line) => ({ repId: rep.id, repName: rep.name, side: rep.side, line })));
     replaceQuery({ line: undefined });
-  }, [lineParam, repParam, reps]);
+  }, [lineParam, scope, reps]);
 
   if (session)
     return (
@@ -119,144 +154,314 @@ export function TrainPage() {
       </div>
     );
 
-  const counts = { due: 0, new: 0, struggling: 0, learning: 0, known: 0 } as Record<'due' | Mastery, number>;
-  for (const it of items) {
-    counts[mastery(it.p)]++;
-    if (isDue(it.p)) counts.due++;
-  }
-  const soon = items.filter((it) => it.p && !isDue(it.p) && it.p.due - Date.now() < 7 * DAY).length;
-
-  const visible = items.filter((it) => (filter === 'all' ? true : filter === 'due' ? isDue(it.p) : mastery(it.p) === filter));
-  const order: Record<Mastery, number> = { struggling: 0, new: 1, learning: 2, known: 3 };
-  const dueItems = items
-    .filter((it) => isDue(it.p))
-    .sort((a, b) => order[mastery(a.p)] - order[mastery(b.p)] || (a.p?.due ?? 0) - (b.p?.due ?? 0));
-  const weak = items.filter((it) => mastery(it.p) === 'struggling');
-  const shuffle = <T,>(a: T[]) => a.map((x) => [Math.random(), x] as const).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
+  const label = scopeLabel(reps, scope);
 
   return (
-    <div className="page">
-      <div className="page-head">
+    <div className="page train-page">
+      <div className="page-head compact">
         <div>
           <h1>Train</h1>
-          <p className="lead">Play through your lines from memory. The other side’s moves are played for you.</p>
+          <p className="lead hide-mobile">Play your lines from memory, a few at a time. The other side’s moves are played for you.</p>
         </div>
       </div>
 
-      <div className="chips rep-chips" role="group" aria-label="Choose repertoire">
-        <button className={`chip ${repParam === 'all' ? 'active' : ''}`} onClick={() => replaceQuery({ rep: undefined })}>
-          All repertoires
-        </button>
-        {reps.map((r) => (
-          <button key={r.id} className={`chip ${repParam === r.id ? 'active' : ''}`} onClick={() => replaceQuery({ rep: r.id })}>
-            <span className={`dot side-${r.side}`} /> {r.name}
-          </button>
-        ))}
-      </div>
+      <button className="scope-picker" onClick={() => setPicker(true)} aria-label="Choose what to train">
+        <Icon name="folder-open" size={20} />
+        <span className="rs-text">
+          <span className="rs-path">Training from · {label.path}</span>
+          <strong className="clamp-1">{label.name}</strong>
+        </span>
+        <span className="scope-change">Change</span>
+        <Icon name="down" size={16} />
+      </button>
 
       {items.length === 0 ? (
-        <EmptyState icon="tree" title="This repertoire is empty" action={<LinkButton href={`#/repertoire/${selected[0]?.id ?? ''}`}>Add moves</LinkButton>}>
-          Add some lines before training.
+        <EmptyState icon="tree" title="Nothing here yet" action={<LinkButton href={`#/repertoire/${selected[0]?.id ?? ''}`}>Add moves</LinkButton>}>
+          This repertoire has no lines yet. Add some before training.
         </EmptyState>
       ) : (
-        <>
-          <div className="train-hero card">
-            <div className="train-hero-main">
-              <div className="big-num">{counts.due}</div>
+        <TrainOverview items={items} size={size} setSize={setSize} onStart={setSession} />
+      )}
+
+      {picker && (
+        <Modal title="What do you want to train?" onClose={() => setPicker(false)}>
+          <ScopePicker
+            reps={reps}
+            scope={scope}
+            onPick={(s) => {
+              replaceQuery({ rep: s === 'all' ? undefined : s });
+              setPicker(false);
+            }}
+          />
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+/** Folder-style chooser: everything, a whole side, a sub-folder or one repertoire – each with its due count. */
+function ScopePicker({ reps, scope, onPick }: { reps: Repertoire[]; scope: Scope; onPick: (s: Scope) => void }) {
+  const training = useStore((s) => s.training);
+  const dueOf = (rs: Repertoire[]) => {
+    let due = 0;
+    let lines = 0;
+    for (const r of rs)
+      for (const l of allLines(r.root)) {
+        lines++;
+        if (isDue(training[trainKey(r.id, l)])) due++;
+      }
+    return { due, lines };
+  };
+  const row = (s: Scope, icon: string, text: string, rs: Repertoire[], cls = '') => {
+    const c = dueOf(rs);
+    return (
+      <button key={s} className={`rb-file ${cls} ${scope === s ? 'active' : ''}`} onClick={() => onPick(s)}>
+        <Icon name={icon} size={16} />
+        <span className="rb-name">{text}</span>
+        {c.due > 0 ? <span className="rb-due">{c.due} due</span> : <span className="rb-count">done</span>}
+        <span className="rb-count">{c.lines}</span>
+      </button>
+    );
+  };
+  return (
+    <div className="rep-browser">
+      {row('all', 'layers', 'Everything', reps, 'top')}
+      {(['w', 'b'] as Side[]).map((side) => {
+        const list = reps.filter((r) => r.side === side);
+        if (!list.length) return null;
+        const folders = [...new Set(list.map((r) => r.folder).filter((f): f is string => !!f))].sort();
+        return (
+          <div key={side} className="rb-group">
+            {row(side, 'folder-open', `All ${sideName(side)}`, list, 'top')}
+            <div className="rb-children">
+              {folders.map((f) => (
+                <div key={f}>
+                  {row(`${side}/${f}`, 'folder', f, list.filter((r) => r.folder === f))}
+                  <div className="rb-children">{list.filter((r) => r.folder === f).map((r) => row(r.id, 'file', r.name, [r]))}</div>
+                </div>
+              ))}
+              {list.filter((r) => !r.folder).map((r) => row(r.id, 'file', r.name, [r]))}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function TrainOverview({ items, size, setSize, onStart }: { items: Row[]; size: number; setSize: (n: number) => void; onStart: (it: Item[]) => void }) {
+  const [explain, setExplain] = useState(false);
+  const counts = { new: 0, struggling: 0, learning: 0, known: 0 } as Record<Mastery, number>;
+  for (const it of items) counts[mastery(it.p)]++;
+  const queue = sessionOrder(items);
+  const next = size ? queue.slice(0, size) : queue;
+  const nextCounts = { fix: 0, review: 0, new: 0 };
+  for (const it of next) {
+    const m = mastery(it.p);
+    if (m === 'struggling') nextCounts.fix++;
+    else if (m === 'new') nextCounts.new++;
+    else nextCounts.review++;
+  }
+  const upcoming = items.filter((it) => it.p && !isDue(it.p)).sort((a, b) => a.p!.due - b.p!.due)[0];
+  const weak = items.filter((it) => mastery(it.p) === 'struggling');
+  const shuffle = <T,>(a: T[]) => a.map((x) => [Math.random(), x] as const).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
+  const total = items.length;
+  const SEG: Mastery[] = ['known', 'learning', 'struggling', 'new'];
+
+  return (
+    <>
+      <section className="card session-card">
+        {queue.length > 0 ? (
+          <>
+            <div className="today-top">
               <div>
-                <strong>{counts.due === 1 ? 'line is due for review' : 'lines are due for review'}</strong>
-                <div className="muted small">
-                  {counts.due === 0
-                    ? `All caught up.${soon ? ` ${soon} line${soon > 1 ? 's' : ''} come${soon > 1 ? '' : 's'} back within a week.` : ''}`
-                    : `Includes ${counts.new} not yet trained and ${counts.struggling} that need practice.`}
+                <div className="kicker">Today</div>
+                <div className="session-title">
+                  <span className="big-num">{queue.length}</span> line{queue.length > 1 ? 's' : ''} waiting
+                </div>
+              </div>
+              <div className="session-size" role="group" aria-label="Lines per session">
+                <span className="muted small">Per session</span>
+                <div className="seg seg-sm">
+                  {SIZES.map((n) => (
+                    <button key={n} className={size === n ? 'active' : ''} onClick={() => setSize(n)}>
+                      {n || 'All'}
+                    </button>
+                  ))}
                 </div>
               </div>
             </div>
-            <div className="btn-row">
-              <Button variant="primary" size="lg" icon="play" disabled={!dueItems.length} onClick={() => setSession(dueItems)}>
-                Start review
-              </Button>
+            <div className="session-mix">
+              {nextCounts.fix > 0 && <span className="mix m-struggling">{nextCounts.fix} to fix</span>}
+              {nextCounts.review > 0 && <span className="mix m-learning">{nextCounts.review} to review</span>}
+              {nextCounts.new > 0 && <span className="mix m-new">{nextCounts.new} new</span>}
+              {queue.length > next.length && <span className="muted small">· {queue.length - next.length} more after this</span>}
+            </div>
+            <Button variant="primary" size="lg" icon="play" className="session-go" onClick={() => onStart(next)}>
+              Start {next.length} line{next.length > 1 ? 's' : ''}
+            </Button>
+            <div className="session-alt small">
               {weak.length > 0 && (
-                <Button icon="target" onClick={() => setSession(weak)}>
-                  Practise weak lines ({weak.length})
-                </Button>
+                <button className="linkish" onClick={() => onStart(weak)}>
+                  Only my weak lines ({weak.length})
+                </button>
               )}
-              <Button variant="ghost" icon="retry" onClick={() => setSession(shuffle(items))}>
-                Practise all ({items.length})
-              </Button>
-            </div>
-          </div>
-
-          <div className="grid cols-4 mastery-cards">
-            {(['known', 'learning', 'struggling', 'new'] as Mastery[]).map((m) => (
-              <button key={m} className={`card mastery-card m-${m} ${filter === m ? 'selected' : ''}`} onClick={() => setFilter(filter === m ? 'all' : m)}>
-                <span className="mc-num">{counts[m]}</span>
-                <span className="mc-label">{MASTERY_LABEL[m]}</span>
+              <button className="linkish" onClick={() => onStart(shuffle(items).slice(0, size || items.length))}>
+                Random mix
               </button>
-            ))}
-          </div>
-
-          <details className="srs-explain card tight">
-            <summary>
-              <Icon name="info" size={16} /> How the review schedule works (spaced repetition)
-            </summary>
-            <p className="small">
-              Each line moves up a stage every time you play it from memory without a mistake, and waits longer before it
-              comes back: {INTERVAL_DAYS.slice(1).map((d, i) => `stage ${i + 1} → ${d} day${d > 1 ? 's' : ''}`).join(', ')}.
-              Any mistake (or revealing the answer) drops the line back to stage 0 and makes it due again right away. A line
-              counts as <strong>Known well</strong> from stage 3 onwards.
-            </p>
-          </details>
-
-          <div className="card">
-            <div className="panel-head">
-              <h3>Lines</h3>
-              <Tabs
-                value={filter}
-                onChange={setFilter}
-                options={[
-                  { value: 'all', label: `All ${items.length}` },
-                  { value: 'due', label: `Due ${counts.due}` },
-                ]}
-              />
             </div>
-            {visible.length === 0 ? (
-              <p className="muted small">No lines in this group.</p>
-            ) : (
-              <div className="line-table">
-                {visible.map((it) => {
-                  const named = positionName(nameLine(it.line));
-                  return (
-                    <div key={it.repId + it.line.join(' ')} className="line-row">
-                      <div className="line-info">
-                        <div className="row-gap">
-                          <span className={`dot side-${it.side}`} title={sideName(it.side)} />
-                          <strong>{named || it.repName}</strong>
-                        </div>
-                        <div className="mono small muted line-moves">{formatLine(it.line)}</div>
-                      </div>
-                      <div className="line-meta">
-                        <MasteryBadge m={mastery(it.p)} />
-                        <Stage p={it.p} />
-                        <span className={`small ${isDue(it.p) ? 'due-now' : 'muted'}`}>{relDue(it.p)}</span>
-                        {it.p && (
-                          <span className="muted small" title="Clean runs / attempts">
-                            {it.p.passes}/{it.p.attempts} clean
-                          </span>
-                        )}
-                      </div>
-                      <Button size="sm" icon="play" onClick={() => setSession([it])}>
-                        Practise
-                      </Button>
-                    </div>
-                  );
-                })}
+          </>
+        ) : (
+          <div className="today-done">
+            <Icon name="check" size={26} />
+            <div className="grow">
+              <strong>All caught up</strong>
+              <div className="muted small">
+                {upcoming ? `Next review ${relDue(upcoming.p)}.` : 'Nothing is due right now.'} Extra practice is always fine.
               </div>
-            )}
+            </div>
+            <Button icon="retry" onClick={() => onStart(shuffle(items).slice(0, size || items.length))}>
+              Practise {size && size < items.length ? size : 'all'}
+            </Button>
           </div>
-        </>
-      )}
-    </div>
+        )}
+      </section>
+
+      <section className="card tight progress-card">
+        <div className="panel-head">
+          <h3>Progress</h3>
+          <button className="linkish small" onClick={() => setExplain(!explain)} aria-expanded={explain}>
+            <Icon name="info" size={14} /> How reviews work
+          </button>
+        </div>
+        <div className="stackbar" aria-label="Progress by line">
+          {SEG.map((m) => counts[m] > 0 && <span key={m} className={`sb-seg m-${m}`} style={{ flexGrow: counts[m] }} title={`${MASTERY_LABEL[m]}: ${counts[m]}`} />)}
+        </div>
+        <div className="stack-legend">
+          {SEG.map((m) => (
+            <span key={m}>
+              <i className={`rl-dot m-${m}`} /> {MASTERY_LABEL[m]} <strong>{counts[m]}</strong>
+            </span>
+          ))}
+          <span className="muted">of {total}</span>
+        </div>
+        {explain && (
+          <p className="small muted srs-text">
+            Each line moves up a stage every time you play it from memory without a mistake, and waits longer before it comes back:{' '}
+            {INTERVAL_DAYS.slice(1).map((d, i) => `stage ${i + 1} → ${d} day${d > 1 ? 's' : ''}`).join(', ')}. A mistake (or revealing the
+            answer) sends it back to stage 0. A line counts as <strong>Known well</strong> from stage 3. Sessions start with lines to fix,
+            then reviews, then new lines.
+          </p>
+        )}
+      </section>
+
+      <LineGroups items={items} onStart={onStart} />
+    </>
+  );
+}
+
+/** All lines, grouped by opening and collapsed – searchable and filterable. */
+function LineGroups({ items, onStart }: { items: Row[]; onStart: (it: Item[]) => void }) {
+  const [q, setQ] = useState('');
+  const [filter, setFilter] = useState<'all' | 'due' | Mastery>('all');
+  const [open, setOpen] = useState<string[]>([]);
+  const named = useMemo(
+    () =>
+      items.map((it) => {
+        const n = nameLine(it.line);
+        return { ...it, group: n?.opening.name ?? it.repName, variation: n?.variation?.name ?? '' };
+      }),
+    [items],
+  );
+  const needle = q.trim().toLowerCase();
+  const visible = named.filter(
+    (it) =>
+      (filter === 'all' || (filter === 'due' ? isDue(it.p) : mastery(it.p) === filter)) &&
+      (!needle || it.group.toLowerCase().includes(needle) || it.variation.toLowerCase().includes(needle) || it.line.join(' ').toLowerCase().includes(needle)),
+  );
+  const groups = new Map<string, typeof visible>();
+  for (const it of visible) groups.set(it.group, [...(groups.get(it.group) ?? []), it]);
+  const list = [...groups.entries()].sort((a, b) => b[1].filter((x) => isDue(x.p)).length - a[1].filter((x) => isDue(x.p)).length || a[0].localeCompare(b[0]));
+  const forceOpen = !!needle || list.length === 1;
+  const FILTERS: [typeof filter, string][] = [
+    ['all', 'All'],
+    ['due', 'Due'],
+    ['struggling', 'Needs practice'],
+    ['new', 'Not trained'],
+    ['known', 'Known well'],
+  ];
+
+  return (
+    <section className="card tight">
+      <div className="panel-head">
+        <h3>
+          Your lines <span className="muted small">· {items.length} in {new Set(named.map((n) => n.group)).size} openings</span>
+        </h3>
+      </div>
+      <div className="lines-tools">
+        <label className="search search-sm">
+          <Icon name="search" size={15} />
+          <input placeholder="Search an opening or move…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search lines" />
+        </label>
+        <div className="chips chips-scroll">
+          {FILTERS.map(([k, l]) => (
+            <button key={k} className={`chip ${filter === k ? 'active' : ''}`} onClick={() => setFilter(k)}>
+              {l}
+            </button>
+          ))}
+        </div>
+      </div>
+      {list.length === 0 && <p className="muted small">No lines match.</p>}
+      <div className="line-groups">
+        {list.map(([g, rows]) => {
+          const isOpen = forceOpen || open.includes(g);
+          const due = rows.filter((r) => isDue(r.p)).length;
+          const c = { known: 0, learning: 0, struggling: 0, new: 0 } as Record<Mastery, number>;
+          rows.forEach((r) => c[mastery(r.p)]++);
+          return (
+            <div key={g} className={`lg ${isOpen ? 'open' : ''}`}>
+              <div className="lg-head">
+                <button className="lg-toggle" onClick={() => setOpen(isOpen ? open.filter((x) => x !== g) : [...open, g])} aria-expanded={isOpen}>
+                  <Icon name={isOpen ? 'down' : 'right'} size={14} />
+                  <span className="lg-text">
+                    <strong className="clamp-1">{g}</strong>
+                    <span className="lg-bar">
+                      {(['known', 'learning', 'struggling', 'new'] as Mastery[]).map(
+                        (m) => c[m] > 0 && <span key={m} className={`sb-seg m-${m}`} style={{ flexGrow: c[m] }} />,
+                      )}
+                    </span>
+                  </span>
+                  <span className="lg-meta">
+                    {due > 0 && <span className="rb-due">{due} due</span>}
+                    <span className="rb-count">{rows.length}</span>
+                  </span>
+                </button>
+                <button className="icon-btn" onClick={() => onStart(rows)} aria-label={`Practise all ${g} lines`} title={`Practise these ${rows.length} lines`}>
+                  <Icon name="play" size={16} />
+                </button>
+              </div>
+              {isOpen && (
+                <div className="lg-rows">
+                  {rows.map((it) => (
+                    <div key={it.repId + it.line.join(' ')} className="lg-row">
+                      <i className={`rl-dot m-${mastery(it.p)}`} title={MASTERY_LABEL[mastery(it.p)]} />
+                      <div className="lg-info">
+                        <span className="clamp-1 small strong">{it.variation || it.repName}</span>
+                        <span className="mono xsmall muted clamp-1">{formatLine(it.line)}</span>
+                      </div>
+                      <span className={`xsmall nowrap ${isDue(it.p) ? 'due-now' : 'muted'}`}>{relDue(it.p)}</span>
+                      <button className="icon-btn" onClick={() => onStart([it])} aria-label="Practise this line" title="Practise this line">
+                        <Icon name="target" size={16} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 
