@@ -94,6 +94,15 @@ GPLv2+), Chessnut (Alexis Luengas, Apache 2.0), Fantasy, Celtic and Spatial (Mau
 lines with best-move arrows, the opening explorer (masters / Lichess), FEN and PGN loading and copying, and links
 (`?fen=` for a set-up position, `?moves=` for the line). `#/explorer` opens the same board on the explorer tab.
 
+## Classic games
+
+`src/data/classics.ts` holds 17 famous games, from the Immortal Game (1851) to Aronian–Anand (2013). Each has my own notes at its key moments, a "brilliant" marker on the standout moves and a one-line lesson. Two ways to use them (`#/classics`):
+
+- **Replay with notes**: step through, or press ▶ to play on until the next note.
+- **Guess the move**: you play the winner's moves; the loser's are played for you. Your best score is kept per game.
+
+The moves are the historical record. `node scripts/checkClassics.ts` replays every game with chess.js and checks that each note and marker points at a real move. The modern games were also checked against the Lichess masters database.
+
 ## Sounds
 
 `src/lib/sound.ts` plays recordings of real chess pieces for moves, captures, castling and check: pieces landing on a
