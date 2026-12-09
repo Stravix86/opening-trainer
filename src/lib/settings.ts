@@ -14,6 +14,13 @@ export interface Settings {
   /** How quickly the opponent answers in lessons. */
   replySpeed: 'fast' | 'normal' | 'slow';
   scheme: 'system' | 'light' | 'dark';
+  /** Master sound switch, and volume 0–1. */
+  sound: boolean;
+  volume: number;
+  /** Wooden knocks when pieces move and capture. */
+  boardSounds: boolean;
+  /** Chimes for right and wrong moves, solved puzzles and finished lessons. */
+  feedbackSounds: boolean;
 }
 
 export type BoardTheme = 'brown' | 'blue' | 'green' | 'grey' | 'purple' | 'sand' | 'teal';
@@ -49,6 +56,10 @@ export const DEFAULT_SETTINGS: Settings = {
   animation: 'normal',
   replySpeed: 'normal',
   scheme: 'system',
+  sound: true,
+  volume: 0.7,
+  boardSounds: true,
+  feedbackSounds: true,
 };
 
 export const ANIMATION_MS: Record<Settings['animation'], number> = { off: 0, fast: 120, normal: 200, slow: 350 };

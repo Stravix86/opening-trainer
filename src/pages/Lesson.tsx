@@ -1,3 +1,4 @@
+import { playSound } from '../lib/sound';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { DrawShape } from '@lichess-org/chessground/draw';
 import type { Key } from '@lichess-org/chessground/types';
@@ -240,6 +241,9 @@ function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; 
   const atFrontier = ply === reached;
   const finished = reached === N && N > 0 && !extLoading;
   const practiceDone = practicing && finished;
+  useEffect(() => {
+    if (practiceDone) playSound('solved');
+  }, [practiceDone]);
   const learnDone = !practicing && finished;
   const inPre = ply < skip;
   const nextIsUser = ply < N && !inPre && sideAtPly(ply) === user;
@@ -272,6 +276,10 @@ function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; 
     if (isMain && !completed.includes(chapter.id)) markChapter(opening.id, chapter.id, true);
     setLearned((l) => (l.includes(line.id) ? l : [...l, line.id]));
   }, [finished, phase, completed, chapter.id, opening.id, isMain, line.id]);
+  useEffect(() => {
+    if (finished && phase === 'learn' && !explore) playSound('complete');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finished, phase, line.id]);
 
   useEffect(() => {
     if (!Object.keys(flash).length) return;
@@ -293,12 +301,14 @@ function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; 
     if (ply < N && res.san === sans[ply]) {
       if (atFrontier) {
         setFlash({ [to]: 'hl-good' });
+        playSound('correct');
         advance();
       } else setPly(ply + 1);
       return true;
     }
     if (atFrontier && nextIsUser) {
       setFlash({ [to]: 'hl-bad' });
+      playSound('wrong');
       if (practicing && !practiceDone) {
         setMisses((m) => ({ ...m, [`${line.id}:${ply}`]: (m[`${line.id}:${ply}`] ?? 0) + 1 }));
         setFeedback({ tone: 'bad', text: `${res.san} isn’t the move from this line. Try again.` });

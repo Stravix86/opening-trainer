@@ -1,3 +1,4 @@
+import { playSound } from '../lib/sound';
 import { replyFactor } from '../lib/settings';
 import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -563,6 +564,17 @@ function Session({ items, onExit }: { items: Item[]; onExit: () => void }) {
     }
   }, [done, recorded, item, mistakes, revealed]);
 
+  // Sounds: a chime for each finished line, a bigger one for the whole session.
+  useEffect(() => {
+    if (!item || !done || guided) return;
+    playSound(mistakes === 0 && !revealed ? 'solved' : 'complete');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [done]);
+  useEffect(() => {
+    if (finished && queue.length) playSound('complete');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finished]);
+
   useEffect(() => {
     if (!Object.keys(flash).length) return;
     const t = setTimeout(() => setFlash({}), 650);
@@ -647,6 +659,7 @@ function Session({ items, onExit }: { items: Item[]; onExit: () => void }) {
     if (!r) return false;
     if (r.san === sans[ply]) {
       setFlash({ [to]: 'hl-good' });
+      playSound('correct');
       setPly(ply + 1);
       setWrongHere(0);
       setRevealed((v) => v);
@@ -658,6 +671,7 @@ function Session({ items, onExit }: { items: Item[]; onExit: () => void }) {
     }
     if (guided) {
       setFlash({ [to]: 'hl-bad' });
+      playSound('wrong');
       setFeedback({ tone: 'info', text: `This line plays ${sans[ply]} here – follow the blue arrow.` });
       return false;
     }
@@ -669,6 +683,7 @@ function Session({ items, onExit }: { items: Item[]; onExit: () => void }) {
     setMistakes((m) => m + 1);
     setWrongHere((w) => w + 1);
     setFlash({ [to]: 'hl-bad' });
+    playSound('wrong');
     setFeedback({
       tone: 'bad',
       text: `${r.san} isn’t in your repertoire here.${wrongHere + 1 >= 2 ? ' The correct move is shown on the board.' : ' Try again.'}`,

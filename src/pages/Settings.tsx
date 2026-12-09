@@ -4,6 +4,7 @@ import { Button, Icon } from '../components/ui';
 import { fenAfter } from '../lib/chess';
 import { setEvalBar, useEvalSetting } from '../lib/engine';
 import { connectLichess, disconnectLichess, useLichessAuth } from '../lib/lichessAuth';
+import { playSound } from '../lib/sound';
 import { BOARD_THEMES, PIECE_SETS, resetSettings, setSettings, useSettings, type Settings } from '../lib/settings';
 
 const PREVIEW = 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6'.split(' ');
@@ -195,6 +196,53 @@ export function SettingsPage() {
           text="Also on puzzles and endgame drills. It’s hidden there by default because it gives the answer away."
         >
           <Switch label="Eval bar on every board" on={evalOn && s.evalEverywhere} disabled={!evalOn} onChange={(v) => set({ evalEverywhere: v })} />
+        </Row>
+      </section>
+
+      <section className="set-card">
+        <h2>
+          <Icon name="play" size={18} /> Sounds
+        </h2>
+        <Row title="Sounds">
+          <Switch
+            label="Sounds"
+            on={s.sound}
+            onChange={(v) => {
+              set({ sound: v });
+              if (v) playSound('correct');
+            }}
+          />
+        </Row>
+        <Row title="Volume">
+          <input
+            className="set-volume"
+            type="range"
+            min={0.05}
+            max={1}
+            step={0.05}
+            value={s.volume}
+            disabled={!s.sound}
+            aria-label="Volume"
+            onChange={(e) => set({ volume: Number(e.target.value) })}
+            onPointerUp={() => playSound('move')}
+            onKeyUp={() => playSound('move')}
+          />
+        </Row>
+        <Row title="Board sounds" text="A wooden knock for moves, a sharper one for captures, a ring for check.">
+          <div className="set-ctl-pair">
+            <button className="linkish small" disabled={!s.sound} onClick={() => ['move', 'capture', 'check'].forEach((x, i) => setTimeout(() => playSound(x as 'move', { force: true }), i * 380))}>
+              Play
+            </button>
+            <Switch label="Board sounds" on={s.boardSounds} disabled={!s.sound} onChange={(v) => set({ boardSounds: v })} />
+          </div>
+        </Row>
+        <Row title="Right, wrong and finish sounds" text="Chimes for correct moves, solved puzzles and finished lessons; a soft thud for a miss.">
+          <div className="set-ctl-pair">
+            <button className="linkish small" disabled={!s.sound} onClick={() => ['correct', 'wrong', 'solved'].forEach((x, i) => setTimeout(() => playSound(x as 'move', { force: true }), i * 520))}>
+              Play
+            </button>
+            <Switch label="Right, wrong and finish sounds" on={s.feedbackSounds} disabled={!s.sound} onChange={(v) => set({ feedbackSounds: v })} />
+          </div>
         </Row>
       </section>
 

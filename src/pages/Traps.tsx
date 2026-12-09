@@ -1,3 +1,4 @@
+import { playSound } from '../lib/sound';
 import { useEffect, useMemo, useState } from 'react';
 import type { Key } from '@lichess-org/chessground/types';
 import { Board } from '../components/Board';
@@ -192,6 +193,7 @@ function TrapPlayer({ trap }: { trap: Trap }) {
 
   useEffect(() => {
     if (ply !== N) return;
+    if (mode !== 'watch') playSound(mode === 'play' && misses === 0 ? 'solved' : 'complete');
     if (mode === 'learn') markTrap(trap.id, 'learned');
     if (mode === 'play' && misses === 0) markTrap(trap.id, 'mastered');
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -219,11 +221,13 @@ function TrapPlayer({ trap }: { trap: Trap }) {
     if (!userTurn) return false;
     if (res.san === sans[ply]) {
       setFlash({ [to]: 'hl-good' });
+      playSound('correct');
       setHint(0);
       setPly(ply + 1);
       return true;
     }
     setFlash({ [to]: 'hl-bad' });
+    playSound('wrong');
     if (mode === 'learn') return false;
     setMisses((m) => m + 1);
     setHint((h) => Math.min(2, h + 1));
