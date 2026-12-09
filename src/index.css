@@ -6197,3 +6197,28 @@ cg-board square.hl-sel { background: rgba(20, 110, 190, 0.42); }
 .new-rep-pgn textarea { width: 100%; }
 .new-rep-pgn-error { color: var(--bad); margin: 6px 0 0; }
 .blind-level { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Phone tab bar: five roomy tabs, two-tone icons, a pill behind the active one */
+@media (max-width: 720px) {
+  .tabbar { padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); }
+  .tabbar > a,
+  .tabbar > button { gap: 3px; padding: 2px 0; font-size: 11.5px; font-weight: 600; letter-spacing: 0.01em; color: var(--text-2); -webkit-tap-highlight-color: transparent; }
+  .tabbar .tab-pill { position: relative; display: grid; place-items: center; width: 58px; height: 32px; border-radius: 16px; transition: background 0.18s ease, transform 0.18s ease; }
+  .tabbar .tab-icon { display: block; }
+  .tabbar .ti-fill { fill: currentColor; fill-opacity: 0.1; stroke: none; transition: fill-opacity 0.18s ease; }
+  .tabbar .ti-line { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .tabbar > a:active .tab-pill,
+  .tabbar > button:active .tab-pill { transform: scale(0.92); }
+  .tabbar > a.active,
+  .tabbar > button.active { color: var(--accent-text, var(--accent)); }
+  .tabbar > a.active .tab-label,
+  .tabbar > button.active .tab-label { font-weight: 700; }
+  .tabbar > a.active .tab-pill,
+  .tabbar > button.active .tab-pill { background: var(--accent-soft); }
+  .tabbar > a.active .ti-fill,
+  .tabbar > button.active .ti-fill { fill-opacity: 0.32; }
+  .tabbar > a.active .ti-line,
+  .tabbar > button.active .ti-line { stroke-width: 2; }
+  .tabbar .tab-pill .badge { top: -3px; left: auto; right: 6px; }
+  .save-bar { bottom: calc(72px + env(safe-area-inset-bottom)); }
+}

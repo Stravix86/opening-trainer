@@ -39,13 +39,46 @@ const MORE = [
   { path: 'settings', label: 'Settings', icon: 'sliders', text: 'Board, pieces, eval bar, Lichess sign-in' },
   { path: 'about', label: 'Help & backup', icon: 'info', text: 'How it works, save your data' },
 ];
+// Five tabs keep the phone bar roomy; everything else (Endgames included) is under More.
 const MOBILE_TABS = [
-  { path: 'library', label: 'Learn', icon: 'book' },
+  { path: 'library', label: 'Learn', icon: 'learn' },
   { path: 'puzzles', label: 'Puzzles', icon: 'puzzle' },
-  { path: 'endgames', label: 'Endgames', icon: 'flag' },
-  { path: 'repertoire', label: 'Repertoire', icon: 'tree' },
-  { path: 'train', label: 'Train', icon: 'target' },
+  { path: 'train', label: 'Train', icon: 'train' },
+  { path: 'repertoire', label: 'Repertoire', icon: 'repertoire' },
 ];
+
+/** Two-tone icons for the phone tab bar: a soft fill under a crisp outline. */
+const TAB_ICONS: Record<string, { fill: string; line: string }> = {
+  learn: {
+    fill: 'M2.5 5.2c2.9-1.5 6-1.4 9 .8v13.6c-3-2.1-6.1-2.2-9-.7zM21.5 5.2c-2.9-1.5-6-1.4-9 .8v13.6c3-2.1 6.1-2.2 9-.7z',
+    line: 'M2.5 5.2c2.9-1.5 6-1.4 9 .8v13.6c-3-2.1-6.1-2.2-9-.7zM21.5 5.2c-2.9-1.5-6-1.4-9 .8v13.6c3-2.1 6.1-2.2 9-.7z',
+  },
+  puzzle: {
+    fill: 'M10 4a2 2 0 1 1 4 0v1h4a1 1 0 0 1 1 1v4h-1a2 2 0 1 0 0 4h1v4a1 1 0 0 1-1 1h-4v-1a2 2 0 1 0-4 0v1H6a1 1 0 0 1-1-1v-4h1a2 2 0 1 0 0-4H5V6a1 1 0 0 1 1-1h4z',
+    line: 'M10 4a2 2 0 1 1 4 0v1h4a1 1 0 0 1 1 1v4h-1a2 2 0 1 0 0 4h1v4a1 1 0 0 1-1 1h-4v-1a2 2 0 1 0-4 0v1H6a1 1 0 0 1-1-1v-4h1a2 2 0 1 0 0-4H5V6a1 1 0 0 1 1-1h4z',
+  },
+  train: {
+    fill: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z',
+    line: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM12 12.6a.6.6 0 1 0 0-1.2.6.6 0 0 0 0 1.2z',
+  },
+  repertoire: {
+    fill: 'M6 7.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM6 21.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM18 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
+    line: 'M6 7.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM6 21.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM18 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM6 7.5v9M6 10.5c0 1.5 1.2 1.5 3 1.5h6.5',
+  },
+  more: {
+    fill: 'M4 5.5A1.5 1.5 0 0 1 5.5 4h3A1.5 1.5 0 0 1 10 5.5v3A1.5 1.5 0 0 1 8.5 10h-3A1.5 1.5 0 0 1 4 8.5zM14 5.5A1.5 1.5 0 0 1 15.5 4h3A1.5 1.5 0 0 1 20 5.5v3a1.5 1.5 0 0 1-1.5 1.5h-3A1.5 1.5 0 0 1 14 8.5zM4 15.5A1.5 1.5 0 0 1 5.5 14h3a1.5 1.5 0 0 1 1.5 1.5v3A1.5 1.5 0 0 1 8.5 20h-3A1.5 1.5 0 0 1 4 18.5z',
+    line: 'M4 5.5A1.5 1.5 0 0 1 5.5 4h3A1.5 1.5 0 0 1 10 5.5v3A1.5 1.5 0 0 1 8.5 10h-3A1.5 1.5 0 0 1 4 8.5zM14 5.5A1.5 1.5 0 0 1 15.5 4h3A1.5 1.5 0 0 1 20 5.5v3a1.5 1.5 0 0 1-1.5 1.5h-3A1.5 1.5 0 0 1 14 8.5zM4 15.5A1.5 1.5 0 0 1 5.5 14h3a1.5 1.5 0 0 1 1.5 1.5v3A1.5 1.5 0 0 1 8.5 20h-3A1.5 1.5 0 0 1 4 18.5zM17 14v6M14 17h6',
+  },
+};
+function TabIcon({ name }: { name: string }) {
+  const i = TAB_ICONS[name];
+  return (
+    <svg className="tab-icon" width={24} height={24} viewBox="0 0 24 24" aria-hidden>
+      <path className="ti-fill" d={i.fill} />
+      <path className="ti-line" d={i.line} />
+    </svg>
+  );
+}
 
 function useDueCount() {
   return useStore((s) => {
@@ -106,8 +139,10 @@ function MobileMore({ active }: { active: boolean }) {
   return (
     <>
       <button className={active ? 'active' : ''} onClick={() => setOpen(true)} aria-haspopup="dialog">
-        <Icon name="layers" size={20} />
-        <span>More</span>
+        <span className="tab-pill">
+          <TabIcon name="more" />
+        </span>
+        <span className="tab-label">More</span>
       </button>
       {open && (
         <div className="sheet-backdrop" onClick={() => setOpen(false)}>
@@ -269,9 +304,11 @@ export default function App() {
       <nav className="tabbar" aria-label="Main (mobile)">
         {MOBILE_TABS.map((n) => (
           <a key={n.path} href={`#/${n.path}`} className={activeNav === n.path ? 'active' : ''}>
-            <Icon name={n.icon} size={20} />
-            <span>{n.label}</span>
-            {n.path === 'train' && due > 0 && <span className="badge">{due}</span>}
+            <span className="tab-pill">
+              <TabIcon name={n.icon} />
+              {n.path === 'train' && due > 0 && <span className="badge">{due}</span>}
+            </span>
+            <span className="tab-label">{n.label}</span>
           </a>
         ))}
         <MobileMore active={!MOBILE_TABS.some((t) => t.path === activeNav) && top !== ''} />
