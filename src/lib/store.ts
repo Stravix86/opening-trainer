@@ -15,6 +15,8 @@ export interface Repertoire {
   side: Side;
   root: RepNode;
   example?: boolean;
+  /** Optional sub-folder inside the White/Black folder, e.g. "Blitz" or "vs 1.d4". */
+  folder?: string;
   createdAt: number;
   updatedAt: number;
 }
@@ -180,6 +182,10 @@ export function createRepertoire(name: string, side: Side, opts: { example?: boo
 
 export function renameRepertoire(id: string, name: string) {
   updateRep(id, (r) => ({ ...r, name: name.trim() || r.name }));
+}
+
+export function setRepFolder(id: string, folder: string) {
+  updateRep(id, (r) => ({ ...r, folder: folder.trim() || undefined }));
 }
 
 export function deleteRepertoire(id: string) {
