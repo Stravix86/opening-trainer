@@ -29,7 +29,7 @@ const MORE_LINKS = [
   { to: '#/traps', icon: 'alert', label: 'Opening traps' },
   { to: '#/masters', icon: 'crown', label: 'How masters play' },
   { to: '#/courses', icon: 'file', label: 'Free courses' },
-  { to: '#/explorer', icon: 'compass', label: 'Explorer' },
+  { to: '#/analysis', icon: 'compass', label: 'Analysis board' },
   { to: '#/discover', icon: 'star', label: 'Openings by style' },
   { to: '#/games', icon: 'chart', label: 'Check my games' },
 ];

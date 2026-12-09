@@ -88,6 +88,12 @@ Settings (board colours, pieces, eval bar, coordinates, animation, reply speed, 
 GPLv2+), Chessnut (Alexis Luengas, Apache 2.0), Fantasy, Celtic and Spatial (Maurizio Monge, MIT) and Papercut
 (Nikolay Anzarov, CC BY 4.0); Cburnett (Colin M.L. Burnett, GPLv2+) ships with chessground.
 
+## Analysis board
+
+`#/analysis` (`src/pages/Analysis.tsx`): a free board with a move tree (side lines, make main line, delete), Stockfish
+lines with best-move arrows, the opening explorer (masters / Lichess), FEN and PGN loading and copying, and links
+(`?fen=` for a set-up position, `?moves=` for the line). `#/explorer` opens the same board on the explorer tab.
+
 ## Sounds
 
 `src/lib/sound.ts` plays recorded wood-on-wood knocks for moves, captures, castling and check (from Kenney's
