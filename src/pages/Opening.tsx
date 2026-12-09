@@ -13,14 +13,36 @@ import { href, movesParam } from '../lib/router';
 import { useStore } from '../lib/store';
 import { SourceList } from './Sources';
 
-type SortKey = 'default' | 'theory' | 'difficulty' | 'straightforward' | 'surprise';
+type SortKey = 'default' | 'beginner' | 'theory' | 'difficulty' | 'straightforward' | 'surprise';
 
-const FACTORS: { key: keyof Variation['ratings']; label: string; help: string; goodHigh: boolean }[] = [
+type FactorKey = 'theory' | 'difficulty' | 'straightforward' | 'surprise';
+const FACTORS: { key: FactorKey; label: string; help: string; goodHigh: boolean }[] = [
   { key: 'theory', label: 'Theory to learn', help: 'How many concrete moves you need to memorize. More dots = more theory.', goodHigh: false },
   { key: 'difficulty', label: 'Difficulty', help: 'How hard the ideas and typical positions are to understand. More dots = harder.', goodHigh: false },
   { key: 'straightforward', label: 'Easy to play', help: 'How easy it is to find good moves once you leave your preparation. More dots = easier.', goodHigh: true },
   { key: 'surprise', label: 'Surprise value', help: 'How likely a typical opponent is to be unprepared. More dots = more surprising.', goodHigh: true },
 ];
+
+/** Plain-English words for each 1–5 rating, so beginners don't have to decode dots. */
+const WORDS: Record<FactorKey, string[]> = {
+  theory: ['Very little', 'Little', 'Some', 'A lot', 'Heavy'],
+  difficulty: ['Very easy', 'Easy', 'Medium', 'Tricky', 'Very complex'],
+  straightforward: ['Hard', 'Needs care', 'Fairly natural', 'Easy', 'Very easy'],
+  surprise: ['Well known', 'Common', 'Some', 'Surprising', 'Very surprising'],
+};
+const SHORT: Record<FactorKey, string> = {
+  theory: 'Theory to memorise',
+  difficulty: 'Ideas to understand',
+  straightforward: 'Finding moves later',
+  surprise: 'Surprise value',
+};
+
+function toneOf(goodHigh: boolean, v: number): 'good' | 'neutral' | 'warn' {
+  if (goodHigh) return v >= 4 ? 'good' : v <= 2 ? 'warn' : 'neutral';
+  return v <= 2 ? 'good' : v >= 4 ? 'warn' : 'neutral';
+}
+
+const beginnerFriendly = (v: Variation) => v.ratings.theory <= 2 && v.ratings.difficulty <= 3 && v.ratings.straightforward >= 3;
 
 function VariationResults({ moves }: { moves: string }) {
   const st = useMasters(fenAfter(moves.split(' ')));
@@ -33,11 +55,14 @@ function VariationResults({ moves }: { moves: string }) {
     );
   const d = st.data!;
   if (!d.total) return <span className="muted small">No master games</span>;
+  const t = d.white + d.draws + d.black || 1;
+  const p = (n: number) => `${Math.round((n / t) * 100)}%`;
   return (
     <div className={`var-results ${d.total < MIN_RELIABLE_GAMES ? 'small-sample' : ''}`}>
       <ResultBar white={d.white} draws={d.draws} black={d.black} compact />
       <span className="muted small">
-        <GamesCount n={d.total} /> games{d.total < MIN_RELIABLE_GAMES ? ' · small sample' : ''}
+        White won {p(d.white)} · drew {p(d.draws)} · Black won {p(d.black)} · <GamesCount n={d.total} /> master games
+        {d.total < MIN_RELIABLE_GAMES ? ' (small sample)' : ''}
       </span>
     </div>
   );
@@ -73,7 +98,10 @@ export function OpeningPage({ id }: { id?: string }) {
     );
 
   const sorted = [...opening.variations];
-  if (sort !== 'default') {
+  if (sort === 'beginner') {
+    const score = (v: Variation) => v.ratings.theory + v.ratings.difficulty - v.ratings.straightforward;
+    sorted.sort((a, b) => score(a) - score(b));
+  } else if (sort !== 'default') {
     const f = FACTORS.find((x) => x.key === sort)!;
     sorted.sort((a, b) => (f.goodHigh ? b.ratings[sort] - a.ratings[sort] : a.ratings[sort] - b.ratings[sort]));
   }
@@ -91,6 +119,7 @@ export function OpeningPage({ id }: { id?: string }) {
   };
 
   const shownSans = sans.slice(0, shown);
+  const baseLen = opening.moves.split(' ').length;
 
   return (
     <div className="page">
@@ -192,11 +221,12 @@ export function OpeningPage({ id }: { id?: string }) {
 
           <section className="card">
             <div className="panel-head">
-              <h2 className="h3">Compare variations</h2>
+              <h2 className="h3">Variations – which line do you want to play?</h2>
               <label className="sort">
                 <span className="muted small">Sort by</span>
                 <select className="select sm" value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
                   <option value="default">Main lines first</option>
+                  <option value="beginner">Best for beginners</option>
                   <option value="theory">Least theory</option>
                   <option value="difficulty">Easiest to learn</option>
                   <option value="straightforward">Easiest to play</option>
@@ -205,64 +235,70 @@ export function OpeningPage({ id }: { id?: string }) {
               </label>
             </div>
             <p className="muted small">
-              Ratings are our editorial judgement (not statistics) to help you compare. Results and game counts come from
-              real master games.{' '}
+              Every variation is a different way the game can go. Tap one to see it on the board. The labels are our
+              judgement to help you choose; the results come from real master games.{' '}
               <InfoTip>
                 <StatsExplainer />
               </InfoTip>
             </p>
 
-            <div className="var-list">
-              <div className="var-row var-header" aria-hidden>
-                <span>Variation</span>
-                {FACTORS.map((f) => (
-                  <span key={f.key} title={f.help}>
-                    {f.label}
-                  </span>
-                ))}
-                <span>Master results &amp; how common</span>
-              </div>
-              {sorted.map((v) => (
-                <div
-                  key={v.id}
-                  className={`var-row ${sel?.id === v.id ? 'selected' : ''}`}
-                  onClick={() => selectVariation(v)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => e.key === 'Enter' && selectVariation(v)}
-                  aria-pressed={sel?.id === v.id}
-                >
-                  <div className="var-name">
-                    <strong>{v.name}</strong>
-                    <span className="mono small muted">{formatLine(v.moves.split(' ')).split(' ').slice(-4).join(' ')}</span>
-                    <span className="row-gap wrap">
-                      {v.tags.map((t) => (
-                        <Tag key={t} tone="muted">
-                          {t}
-                        </Tag>
-                      ))}
-                      {v.chapter && <Tag tone="accent">Lesson</Tag>}
-                    </span>
-                  </div>
-                  {FACTORS.map((f) => (
-                    <div key={f.key} className="var-factor">
-                      <span className="factor-label">{f.label}</span>
-                      <Dots
-                        value={v.ratings[f.key]}
-                        tone={f.goodHigh ? (v.ratings[f.key] >= 4 ? 'good' : 'neutral') : v.ratings[f.key] >= 4 ? 'warn' : 'neutral'}
-                      />
+            <div className="vlist">
+              {sorted.map((v) => {
+                const vs = v.moves.split(' ');
+                const base = Math.min(baseLen, vs.length - 1);
+                return (
+                  <div
+                    key={v.id}
+                    className={`vcard ${sel?.id === v.id ? 'selected' : ''}`}
+                    onClick={() => selectVariation(v)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => e.key === 'Enter' && selectVariation(v)}
+                    aria-pressed={sel?.id === v.id}
+                  >
+                    <div className="vc-head">
+                      <strong className="vc-name">{v.name}</strong>
+                      <span className="row-gap wrap">
+                        {beginnerFriendly(v) && <Tag tone="accent">Good for beginners</Tag>}
+                        {v.chapter && (
+                          <Tag tone="muted">
+                            <Icon name="book" size={12} /> Lesson
+                          </Tag>
+                        )}
+                      </span>
                     </div>
-                  ))}
-                  <div className="var-factor var-stats">
-                    <span className="factor-label">Master results</span>
+                    <div className="vc-moves mono small">
+                      <span className="vc-base">{formatLine(vs.slice(0, base))}</span> {formatLine(vs.slice(base), base)}
+                    </div>
+                    <p className="vc-sum small">{v.summary}</p>
+                    <div className="vc-factors">
+                      {FACTORS.map((f) => {
+                        const val = v.ratings[f.key];
+                        return (
+                          <div key={f.key} className={`vc-factor tone-${toneOf(f.goodHigh, val)}`} title={f.help}>
+                            <span className="vc-flabel">{SHORT[f.key]}</span>
+                            <span className="vc-fval">
+                              <Dots value={val} tone={toneOf(f.goodHigh, val) === 'warn' ? 'warn' : toneOf(f.goodHigh, val) === 'good' ? 'good' : 'neutral'} />
+                              {WORDS[f.key][val - 1]}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
                     <VariationResults moves={v.moves} />
+                    {v.tags.length > 0 && (
+                      <div className="row-gap wrap vc-tags">
+                        {v.tags.map((t) => (
+                          <span key={t} className="muted small">
+                            #{t}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
-            <p className="muted small" style={{ marginTop: 12 }}>
-              Tip: select a variation to preview it on the board. Use ← → to step through the moves.
-            </p>
           </section>
 
           {lesson && (

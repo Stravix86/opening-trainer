@@ -88,6 +88,35 @@ export function HomePage() {
         </section>
       )}
 
+      {!lastChapter && (
+        <section className="section">
+          <h2>New here? Pick one way to begin</h2>
+          <div className="grid cols-3 begin-grid">
+            <a className="card card-link begin" href="#/quiz">
+              <span className="begin-icon"><Icon name="spark" size={20} /></span>
+              <span>
+                <span className="card-title">Not sure what to play?</span>
+                <span className="muted block">Answer 11 quick questions and get openings that suit you.</span>
+              </span>
+            </a>
+            <a className="card card-link begin" href="#/opening/italian">
+              <span className="begin-icon"><Icon name="book" size={20} /></span>
+              <span>
+                <span className="card-title">Learn your first opening</span>
+                <span className="muted block">The Italian Game is a classic first opening for White, taught in 4 short chapters.</span>
+              </span>
+            </a>
+            <a className="card card-link begin" href="#/endgames">
+              <span className="begin-icon"><Icon name="flag" size={20} /></span>
+              <span>
+                <span className="card-title">Master the basics</span>
+                <span className="muted block">Learn to checkmate with a queen or rook and win with a single pawn.</span>
+              </span>
+            </a>
+          </div>
+        </section>
+      )}
+
       <section className="section">
         <h2>How it works</h2>
         <div className="grid cols-4 steps">
