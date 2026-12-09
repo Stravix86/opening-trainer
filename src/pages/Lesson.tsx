@@ -38,18 +38,26 @@ const writeLs = (k: string, v: string) => {
 export type Depth = 'short' | 'medium' | 'long' | 'deep';
 export const DEPTHS: { id: Depth; label: string; hint: string }[] = [
   { id: 'short', label: 'Short', hint: 'The first moves and the core idea – main line only' },
-  { id: 'medium', label: 'Medium', hint: 'The full lesson line + up to 2 of your opponent’s most common other replies' },
-  { id: 'long', label: 'Long', hint: 'A longer line + your opponent’s top 4 replies at each move (up to 5 extra lines)' },
-  { id: 'deep', label: 'Deep', hint: 'The deepest line + your opponent’s top 5 replies at each move (up to 9 extra lines)' },
+  { id: 'medium', label: 'Medium', hint: 'The full lesson line + up to 2 of your opponent’s most common other replies, each played out almost as far' },
+  { id: 'long', label: 'Long', hint: 'A longer line + your opponent’s top 4 replies at each move (up to 5 extra lines of similar length)' },
+  { id: 'deep', label: 'Deep', hint: 'The deepest line + your opponent’s top 5 replies at each move (up to 9 extra lines of similar length)' },
 ];
 
-/** How many of the opponent's other replies each depth teaches. */
-const BRANCH_OPTS: Record<Depth, BranchOpts | null> = {
+/**
+ * How many of the opponent's other replies each depth teaches, and how far.
+ * Each reply line runs to about 80% of the main line's length, so it grows
+ * with the depth the learner picked (Medium < Long < Deep).
+ */
+const BRANCH_BASE: Record<Depth, Omit<BranchOpts, 'endPly'> | null> = {
   short: null,
-  medium: { perPoint: 3, maxBranches: 2, minShare: 0.12, minGames: 100, contPlies: 4 },
-  long: { perPoint: 4, maxBranches: 5, minShare: 0.06, minGames: 50, contPlies: 8 },
-  deep: { perPoint: 5, maxBranches: 9, minShare: 0.03, minGames: 30, contPlies: 10 },
+  medium: { perPoint: 3, maxBranches: 2, minShare: 0.12, minGames: 100, minCont: 8 },
+  long: { perPoint: 4, maxBranches: 5, minShare: 0.06, minGames: 50, minCont: 12 },
+  deep: { perPoint: 5, maxBranches: 9, minShare: 0.03, minGames: 30, minCont: 16 },
 };
+function branchOpts(depth: Depth, mainPlies: number): BranchOpts | null {
+  const b = BRANCH_BASE[depth];
+  return b && { ...b, endPly: Math.round(mainPlies * 0.8), maxPly: mainPlies + 4 };
+}
 
 type Step = LessonStep & { games?: number; alt?: boolean };
 interface PlayLine {
@@ -139,7 +147,9 @@ function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; 
     () => lesson.chapters.filter((c) => c.id !== chapter.id).map((c) => c.steps.map((x) => x.san).join(' ')),
     [lesson, chapter.id],
   );
-  const br = useMastersBranches(scanSans, scanFrom, user, BRANCH_OPTS[depth], otherChapters, src);
+  // Based on the target length (stable while the main line's extension loads).
+  const bOpts = useMemo(() => branchOpts(depth, wantsExt ? extTarget : Na), [depth, wantsExt, extTarget, Na]);
+  const br = useMastersBranches(scanSans, scanFrom, user, bOpts, otherChapters, src);
   const opp = sideName(user === 'w' ? 'b' : 'w');
   const lines: PlayLine[] = useMemo(() => {
     const main: PlayLine = { id: 'main', label: 'Main line', steps: mainSteps, start: chapterSkip };
@@ -837,7 +847,8 @@ function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; 
                       className={`line-pick ${i === lineIdx ? 'active' : ''} ${done ? 'done' : ''}`}
                       onClick={() => goLine(i)}
                       disabled={(practicing && !practiceDone) || inPractice}
-                      title={i === 0 ? 'The lesson’s main line' : `${l.label}: ${l.detail}`}
+                      data-plies={l.steps.length}
+                      title={`${i === 0 ? 'The lesson’s main line' : `${l.label}: ${l.detail}`} · ${Math.ceil(l.steps.length / 2)} moves`}
                     >
                       <span className="lp-mark">{done ? <Icon name="check" size={13} /> : i + 1}</span>
                       <span className="lp-label">{l.label}</span>

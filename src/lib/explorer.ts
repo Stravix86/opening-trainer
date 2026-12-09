@@ -334,7 +334,9 @@ export interface BranchOpts {
   maxBranches: number;
   minShare: number; // of games in that position
   minGames: number;
-  contPlies: number; // how far to follow the branch after the alternative
+  endPly: number; // follow each branch until about this ply (counted from the start of the game)
+  minCont: number; // …but always at least this many plies after the alternative
+  maxPly?: number; // …and never past this ply
 }
 export interface MasterBranch {
   ply: number; // index in the main line where the opponent deviates
@@ -345,14 +347,15 @@ export interface MasterBranch {
 }
 
 async function fetchRetry(fen: string, src: ExplorerSource): Promise<ExplorerResult> {
-  try {
-    return await fetchExplorer(fen, src);
-  } catch (e) {
-    if (e instanceof ExplorerError && e.kind === 'rate-limited') {
-      await new Promise((r) => setTimeout(r, 2500));
-      return fetchExplorer(fen, src);
+  // Lichess asks clients to back off after a 429; wait progressively longer.
+  const waits = [3000, 8000, 20000];
+  for (let i = 0; ; i++) {
+    try {
+      return await fetchExplorer(fen, src);
+    } catch (e) {
+      if (!(e instanceof ExplorerError && e.kind === 'rate-limited') || i >= waits.length) throw e;
+      await new Promise((r) => setTimeout(r, waits[i]));
     }
-    throw e;
   }
 }
 
@@ -416,11 +419,20 @@ export function useMastersBranches(
           for (const s of main.slice(0, b.ply)) g.move(s);
           g.move(b.san);
           const cont: MasterStep[] = [];
-          for (let i = 0; i < opts.contPlies; i++) {
-            const r = await fetchRetry(g.fen(), src);
+          // Roughly as long as the main line (never shorter than minCont).
+          let want = Math.min(40, Math.max(opts.minCont, opts.endPly - (b.ply + 1)));
+          if (opts.maxPly) want = Math.min(want, Math.max(4, opts.maxPly - (b.ply + 1)));
+          for (let i = 0; i < want; i++) {
+            let r: ExplorerResult;
+            try {
+              r = await fetchRetry(g.fen(), src);
+            } catch (e) {
+              if (cont.length >= 4) break; // keep what we have for this branch
+              throw e;
+            }
             if (!alive) return;
             const top = [...r.moves].sort((x, y) => y.total - x.total)[0];
-            if (!top || top.total < 8) break;
+            if (!top || top.total < 5) break;
             g.move(top.san);
             cont.push({ san: top.san, games: top.total });
           }
