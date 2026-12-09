@@ -193,7 +193,7 @@ function TrapPlayer({ trap }: { trap: Trap }) {
 
   useEffect(() => {
     if (ply !== N) return;
-    if (mode !== 'watch') playSound(mode === 'play' && misses === 0 ? 'solved' : 'complete');
+    if (mode === 'learn' || (mode === 'play' && misses === 0)) playSound('solved');
     if (mode === 'learn') markTrap(trap.id, 'learned');
     if (mode === 'play' && misses === 0) markTrap(trap.id, 'mastered');
     // eslint-disable-next-line react-hooks/exhaustive-deps

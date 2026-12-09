@@ -90,9 +90,10 @@ GPLv2+), Chessnut (Alexis Luengas, Apache 2.0), Fantasy, Celtic and Spatial (Mau
 
 ## Sounds
 
-`src/lib/sound.ts` synthesises every sound with the Web Audio API (no audio files): wooden knocks for moves, captures,
-castling and check, played by the board itself whenever its position changes by one move, plus soft bells for correct
-moves, solved puzzles and finished lessons. Sound, volume and the two groups can be switched in Settings.
+`src/lib/sound.ts` plays recorded wood-on-wood knocks for moves, captures, castling and check (from Kenney's
+[Impact Sounds](https://kenney.nl/assets/impact-sounds), CC0, trimmed into `public/sounds/`), triggered by the board
+itself whenever its position changes by one move, plus a few plain synthesised tones for correct moves, solved puzzles
+and finished lessons. Sound, volume and the two groups can be switched in Settings.
 
 ## Blind tactics
 

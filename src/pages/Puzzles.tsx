@@ -574,7 +574,6 @@ function PuzzlePlayer({ puzzle, onDone, onNext, nextLabel = 'Next puzzle', delta
                         <Button size="sm" icon="bulb" onClick={() => {
                             setHint((h) => Math.min(2, h + 1));
                             setHelped(true);
-                            playSound('hint');
                           }} disabled={!yourTurn || hint >= 2}>
                           {hint === 0 ? 'Hint' : 'Show move'}
                         </Button>
@@ -714,7 +713,6 @@ function PlayPage() {
     if (!cur) return;
     const d = recordPuzzle(cur, r, { rated: mode !== 'review' && readRated() });
     setDelta(d);
-    if (d > 0) setTimeout(() => playSound('rating-up'), 650);
     setSession((s) => ({ solved: s.solved + (r.ok ? 1 : 0), tried: s.tried + 1 }));
   };
 
