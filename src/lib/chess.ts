@@ -128,3 +128,29 @@ export function sideName(s: Side): string {
 export function lichessAnalysisUrl(fen: string): string {
   return `https://lichess.org/analysis/${fen.replace(/ /g, '_')}`;
 }
+
+/** The single legal move that turns `before` into `after` (same board), if there is one. */
+export function moveBetween(before: string, after: string): { san: string; captured: boolean; castle: boolean; promotion: boolean; check: boolean } | null {
+  const target = after.split(' ')[0];
+  if (before.split(' ')[0] === target) return null;
+  try {
+    const c = new Chess(before);
+    for (const m of c.moves({ verbose: true })) {
+      c.move(m);
+      const hit = c.fen().split(' ')[0] === target;
+      const check = hit && c.inCheck();
+      c.undo();
+      if (hit)
+        return {
+          san: m.san,
+          captured: !!m.captured,
+          castle: m.isKingsideCastle() || m.isQueensideCastle(),
+          promotion: !!m.promotion,
+          check,
+        };
+    }
+  } catch {
+    /* not a position chess.js accepts */
+  }
+  return null;
+}

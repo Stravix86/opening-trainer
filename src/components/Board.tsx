@@ -7,9 +7,10 @@ import type { Key } from '@lichess-org/chessground/types';
 import '@lichess-org/chessground/assets/chessground.base.css';
 import '@lichess-org/chessground/assets/chessground.brown.css';
 import '@lichess-org/chessground/assets/chessground.cburnett.css';
-import { inCheck, legalDests, turnOf, type Side } from '../lib/chess';
+import { inCheck, legalDests, moveBetween, turnOf, type Side } from '../lib/chess';
 import { evalPercent, formatEval, setEvalBar, useEngine, useEvalSetting } from '../lib/engine';
 import { ANIMATION_MS, useSettings } from '../lib/settings';
+import { playSound } from '../lib/sound';
 
 const BRUSH: Record<string, string> = { G: 'green', R: 'red', B: 'blue', Y: 'yellow' };
 
@@ -50,6 +51,8 @@ export interface BoardProps {
   className?: string;
   /** Non-interactive preview (clicks pass through to links). */
   preview?: boolean;
+  /** Called with every square the user taps (used by blind tactics, where pieces don't move). */
+  onSquare?: (sq: string) => void;
   /** false: no eval bar here (puzzles, drills) unless “eval bar everywhere” is on in Settings. */
   evalBar?: boolean;
 }
@@ -109,10 +112,12 @@ export function Board(props: BoardProps) {
   return <LiveBoard {...props} />;
 }
 
-function LiveBoard({ fen, orientation = 'w', movable = null, onMove, lastMove, shapes, highlights, className, preview, evalBar }: BoardProps) {
+function LiveBoard({ fen, orientation = 'w', movable = null, onMove, onSquare, lastMove, shapes, highlights, className, preview, evalBar }: BoardProps) {
   const el = useRef<HTMLDivElement>(null);
   const api = useRef<Api | null>(null);
   const onMoveRef = useRef(onMove);
+  const onSquareRef = useRef(onSquare);
+  onSquareRef.current = onSquare;
   const fenRef = useRef(fen);
   onMoveRef.current = onMove;
   fenRef.current = fen;
@@ -152,6 +157,7 @@ function LiveBoard({ fen, orientation = 'w', movable = null, onMove, lastMove, s
     if (!el.current) return;
     const cg = Chessground(el.current, {
       ...config,
+      events: { select: (k) => onSquareRef.current?.(k) },
       movable: {
         ...config.movable,
         events: {
@@ -192,6 +198,17 @@ function LiveBoard({ fen, orientation = 'w', movable = null, onMove, lastMove, s
     // Clear user-drawn shapes only when the position changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fen, orientation, canMove, lastMove?.[0], lastMove?.[1], JSON.stringify(shapes), JSON.stringify(highlights), prefs]);
+
+  // Board sounds: a knock for each move played on this board (forwards or back).
+  const soundFen = useRef(fen);
+  useEffect(() => {
+    const prev = soundFen.current;
+    soundFen.current = fen;
+    if (preview || prev === fen) return;
+    const fwd = moveBetween(prev, fen);
+    if (fwd) playSound(fwd.check ? 'check' : fwd.castle ? 'castle' : fwd.promotion ? 'promote' : fwd.captured ? 'capture' : 'move');
+    else if (moveBetween(fen, prev)) playSound('move');
+  }, [fen, preview]);
 
   // Coordinates are only drawn when the board is (re)built.
   useEffect(() => {

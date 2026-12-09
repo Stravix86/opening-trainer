@@ -1,6 +1,8 @@
+import { playSound } from '../lib/sound';
 import { replyFactor } from '../lib/settings';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Board } from '../components/Board';
+import { BlindTacticsPage } from './BlindTactics';
 import type { DrawShape } from '@lichess-org/chessground/draw';
 import type { Key } from '@lichess-org/chessground/types';
 import { Button, EmptyState, Icon, LinkButton, Section, Spinner } from '../components/ui';
@@ -129,6 +131,7 @@ function PzControls({ prefs, rating, compact }: { prefs: ReturnType<typeof usePz
 export function PuzzlesPage({ sub, id }: { sub?: string; id?: string }) {
   if (sub === 'play') return <PlayPage />;
   if (sub === 'themes') return <ThemesPage />;
+  if (sub === 'blind') return <BlindTacticsPage />;
   if (sub === 'woodpecker' && id) return <WoodpeckerRun setId={id} />;
   if (sub === 'woodpecker') return <WoodpeckerHome />;
   return <PuzzleHome />;
@@ -286,6 +289,16 @@ function PuzzleHome() {
           </span>
           <Icon name="right" size={16} className="ht-arrow" />
         </a>
+        <a className="home-tile" href="#/puzzles/blind">
+          <span className="ht-icon">
+            <Icon name="eye" size={22} />
+          </span>
+          <span className="ht-text">
+            <strong>Blind tactics</strong>
+            <span className="muted small">Read the moves, picture the board, find the tactic</span>
+          </span>
+          <Icon name="right" size={16} className="ht-arrow" />
+        </a>
         <a className="home-tile" href="#/puzzles/themes">
           <span className="ht-icon">
             <Icon name="layers" size={22} />
@@ -411,6 +424,8 @@ function PuzzlePlayer({ puzzle, onDone, onNext, nextLabel = 'Next puzzle', delta
     if (reported.current) return;
     reported.current = true;
     const r = { ok, ms: Date.now() - (started.current || Date.now()) };
+    // Solved cleanly: fanfare. Finished after a slip: the move chime is enough.
+    if (ok) playSound('solved');
     setDone(r);
     onDone(r);
   };
@@ -419,6 +434,7 @@ function PuzzlePlayer({ puzzle, onDone, onNext, nextLabel = 'Next puzzle', delta
   useEffect(() => {
     if (!revealed || done) return;
     if (ply >= N) {
+      playSound('failed');
       finish(false);
       return;
     }
@@ -436,6 +452,7 @@ function PuzzlePlayer({ puzzle, onDone, onNext, nextLabel = 'Next puzzle', delta
       const next = ply + 1;
       setPly(next);
       setFlash({ [to]: 'hl-good' });
+      playSound('correct');
       if (next >= N) {
         finish(!failed && !helped);
       } else {
@@ -456,6 +473,7 @@ function PuzzlePlayer({ puzzle, onDone, onNext, nextLabel = 'Next puzzle', delta
     if (!r) return false;
     setFailed(true);
     setFlash({ [to]: 'hl-bad' });
+    playSound('wrong');
     setMsg({ tone: 'bad', text: `${r.san} isn’t it. Look again – checks, captures, threats – or show the solution.` });
     return false;
   };
@@ -556,6 +574,7 @@ function PuzzlePlayer({ puzzle, onDone, onNext, nextLabel = 'Next puzzle', delta
                         <Button size="sm" icon="bulb" onClick={() => {
                             setHint((h) => Math.min(2, h + 1));
                             setHelped(true);
+                            playSound('hint');
                           }} disabled={!yourTurn || hint >= 2}>
                           {hint === 0 ? 'Hint' : 'Show move'}
                         </Button>
@@ -695,6 +714,7 @@ function PlayPage() {
     if (!cur) return;
     const d = recordPuzzle(cur, r, { rated: mode !== 'review' && readRated() });
     setDelta(d);
+    if (d > 0) setTimeout(() => playSound('rating-up'), 650);
     setSession((s) => ({ solved: s.solved + (r.ok ? 1 : 0), tried: s.tried + 1 }));
   };
 

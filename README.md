@@ -88,6 +88,18 @@ Settings (board colours, pieces, eval bar, coordinates, animation, reply speed, 
 GPLv2+), Chessnut (Alexis Luengas, Apache 2.0), Fantasy, Celtic and Spatial (Maurizio Monge, MIT) and Papercut
 (Nikolay Anzarov, CC BY 4.0); Cburnett (Colin M.L. Burnett, GPLv2+) ships with chessground.
 
+## Sounds
+
+`src/lib/sound.ts` synthesises every sound with the Web Audio API (no audio files): wooden knocks for moves, captures,
+castling and check, played by the board itself whenever its position changes by one move, plus soft bells for correct
+moves, solved puzzles and finished lessons. Sound, volume and the two groups can be switched in Settings.
+
+## Blind tactics
+
+`#/puzzles/blind` (`src/pages/BlindTactics.tsx`) shows a puzzle position 1, 3 or 5 moves before the tactic. Those moves
+are only written out; the player pictures them and enters the winning move by tapping squares on the old board or
+typing it.
+
 ## Spaced repetition
 
 Each repertoire line has a stage 0–5. A clean run moves it up a stage and schedules it 1, 3, 7, 16 or

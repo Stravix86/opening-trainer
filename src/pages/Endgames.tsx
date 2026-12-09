@@ -1,3 +1,4 @@
+import { playSound } from '../lib/sound';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { DrawShape } from '@lichess-org/chessground/draw';
 import type { Key } from '@lichess-org/chessground/types';
@@ -429,6 +430,7 @@ function SectionPlayer({ topic, section, done, onNext }: { topic: EgTopic; secti
 
   useEffect(() => {
     if (finished) markEgSection(topic.id, section.id);
+    if (finished && ply > 0) playSound('complete');
   }, [finished, topic.id, section.id]);
 
   const restart = () => {
@@ -443,6 +445,7 @@ function SectionPlayer({ topic, section, done, onNext }: { topic: EgTopic; secti
     const r = tryMove(fen, from, to);
     if (!r) return false;
     if (r.san === step.san) {
+      playSound('correct');
       setMsg({ tone: 'good', text: step.text ?? 'Correct.' });
       setPly(ply + 1);
       setHinted(false);
@@ -459,6 +462,7 @@ function SectionPlayer({ topic, section, done, onNext }: { topic: EgTopic; secti
     // a different move: explain why it isn't the one
     setWrong((w) => w + 1);
     setFlash({ [to]: 'hl-bad' });
+    playSound('wrong');
     setTimeout(() => setFlash({}), 700);
     const custom = step.wrong?.[r.san];
     if (custom) {
@@ -606,6 +610,7 @@ export function DrillPlayer({ topicId, drill, onNext, compact }: { topicId: stri
   const limit = drill.moves ?? (drill.goal === 'hold' ? 10 : 50);
 
   const finish = (won: boolean, text: string) => {
+    playSound(won ? 'solved' : 'failed');
     setState(won ? 'won' : 'lost');
     setInfo({ tone: won ? 'good' : 'bad', text });
     if (!recorded.current) {
