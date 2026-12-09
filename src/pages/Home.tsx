@@ -1,3 +1,6 @@
+import { useEffect, useState } from 'react';
+import { useLichessAuth } from '../lib/lichessAuth';
+import { LichessAccount } from './Settings';
 import { OPENINGS, getOpening } from '../data/openings';
 import { getLesson } from '../data/lessons';
 import { TOPICS } from '../data/endgames';
@@ -77,6 +80,8 @@ export function HomePage() {
           />
         </div>
       </section>
+
+      <LichessWelcome />
 
       <section>
         <h2 className="home-h2">What would you like to do?</h2>
@@ -228,3 +233,49 @@ function NextStep({
     </div>
   );
 }
+
+/** First visit: offer the Lichess sign-in up front, so the online games database just works later. */
+function LichessWelcome() {
+  const auth = useLichessAuth();
+  const [hidden, setHidden] = useState(() => {
+    try {
+      return localStorage.getItem(WELCOME_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  // Just signed in from here: say so once, then it goes away next time.
+  const [justConnected, setJustConnected] = useState(false);
+  useEffect(() => {
+    if (auth.auth && !hidden) {
+      setJustConnected(true);
+      try {
+        localStorage.setItem(WELCOME_KEY, '1');
+      } catch {
+        /* ignore */
+      }
+    }
+  }, [auth.auth, hidden]);
+  if (hidden && !justConnected) return null;
+  if (auth.auth && !justConnected) return null;
+  return (
+    <section className="home-welcome">
+      <LichessAccount
+        compact
+        onSkip={
+          auth.auth
+            ? undefined
+            : () => {
+                setHidden(true);
+                try {
+                  localStorage.setItem(WELCOME_KEY, '1');
+                } catch {
+                  /* ignore */
+                }
+              }
+        }
+      />
+    </section>
+  );
+}
+const WELCOME_KEY = 'ot.welcome.lichess';

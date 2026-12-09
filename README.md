@@ -80,6 +80,14 @@ calculation (4+ moves, 1900+), a review pile for misses (back after 1, 3, 7, 16,
 Woodpecker method: fixed sets solved in timed cycles. Any checkmating move is accepted, as on
 Lichess. Progress is part of the main saved state, so backups include it.
 
+## Settings and piece sets
+
+Settings (board colours, pieces, eval bar, coordinates, animation, reply speed, light/dark, Lichess sign-in) are kept in
+`localStorage` (`ot.settings`) by `src/lib/settings.ts`. The extra piece sets in `public/pieces/` come from the
+[Lichess project](https://github.com/lichess-org/lila/blob/master/COPYING.md): Merida (Armando Hernandez Marroquin,
+GPLv2+), Chessnut (Alexis Luengas, Apache 2.0), Fantasy, Celtic and Spatial (Maurizio Monge, MIT) and Papercut
+(Nikolay Anzarov, CC BY 4.0); Cburnett (Colin M.L. Burnett, GPLv2+) ships with chessground.
+
 ## Spaced repetition
 
 Each repertoire line has a stage 0–5. A clean run moves it up a stage and schedules it 1, 3, 7, 16 or

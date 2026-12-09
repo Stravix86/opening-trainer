@@ -17,6 +17,7 @@ import { QuizPage } from './pages/Quiz';
 import { TrapsPage } from './pages/Traps';
 import { EndgamesPage } from './pages/Endgames';
 import { PuzzlesPage } from './pages/Puzzles';
+import { SettingsPage } from './pages/Settings';
 import { isDue, allLines, trainKey, useStore } from './lib/store';
 
 const NAV = [
@@ -35,6 +36,7 @@ const MORE = [
   { path: 'explorer', label: 'Explorer', icon: 'compass', text: 'Master game statistics' },
   { path: 'studies', label: 'Studies', icon: 'layers', text: 'Import PGN & Lichess studies' },
   { path: 'quiz', label: 'Opening quiz', icon: 'spark', text: 'Which openings suit you?' },
+  { path: 'settings', label: 'Settings', icon: 'sliders', text: 'Board, pieces, eval bar, Lichess sign-in' },
   { path: 'about', label: 'Help & backup', icon: 'info', text: 'How it works, save your data' },
 ];
 const MOBILE_TABS = [
@@ -146,6 +148,7 @@ export default function App() {
       repertoire: 'Repertoire',
       train: 'Train',
       about: 'About',
+      settings: 'Settings',
       studies: 'Studies',
       courses: 'Free courses',
       study: 'Study',
@@ -188,6 +191,9 @@ export default function App() {
       break;
     case 'about':
       page = <AboutPage />;
+      break;
+    case 'settings':
+      page = <SettingsPage />;
       break;
     case 'studies':
       page = <StudiesPage />;

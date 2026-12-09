@@ -1,3 +1,4 @@
+import { replyFactor } from '../lib/settings';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Board } from '../components/Board';
 import type { DrawShape } from '@lichess-org/chessground/draw';
@@ -421,7 +422,7 @@ function PuzzlePlayer({ puzzle, onDone, onNext, nextLabel = 'Next puzzle', delta
       finish(false);
       return;
     }
-    const t = setTimeout(() => setPly((p) => p + 1), 750);
+    const t = setTimeout(() => setPly((p) => p + 1), 750 * replyFactor());
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [revealed, ply, done]);

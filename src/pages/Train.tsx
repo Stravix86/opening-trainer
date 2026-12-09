@@ -1,3 +1,4 @@
+import { replyFactor } from '../lib/settings';
 import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { DrawShape } from '@lichess-org/chessground/draw';
@@ -535,7 +536,7 @@ function Session({ items, onExit }: { items: Item[]; onExit: () => void }) {
   // Opponent auto-moves
   useEffect(() => {
     if (finished || done || yourTurn) return;
-    const t = setTimeout(() => setPly((p) => p + 1), guided ? (ply === 0 ? 700 : 1000) : ply === 0 ? 500 : 550);
+    const t = setTimeout(() => setPly((p) => p + 1), (guided ? (ply === 0 ? 700 : 1000) : ply === 0 ? 500 : 550) * replyFactor());
     return () => clearTimeout(t);
   }, [finished, done, yourTurn, ply, guided]);
 

@@ -9,6 +9,7 @@ import '@lichess-org/chessground/assets/chessground.brown.css';
 import '@lichess-org/chessground/assets/chessground.cburnett.css';
 import { inCheck, legalDests, turnOf, type Side } from '../lib/chess';
 import { evalPercent, formatEval, setEvalBar, useEngine, useEvalSetting } from '../lib/engine';
+import { ANIMATION_MS, useSettings } from '../lib/settings';
 
 const BRUSH: Record<string, string> = { G: 'green', R: 'red', B: 'blue', Y: 'yellow' };
 
@@ -49,7 +50,7 @@ export interface BoardProps {
   className?: string;
   /** Non-interactive preview (clicks pass through to links). */
   preview?: boolean;
-  /** Show the Stockfish eval bar (default: on for interactive boards, user can switch it off). */
+  /** false: no eval bar here (puzzles, drills) unless “eval bar everywhere” is on in Settings. */
   evalBar?: boolean;
 }
 
@@ -116,6 +117,7 @@ function LiveBoard({ fen, orientation = 'w', movable = null, onMove, lastMove, s
   onMoveRef.current = onMove;
   fenRef.current = fen;
 
+  const prefs = useSettings();
   const turn = turnOf(fen);
   const canMove = movable === 'both' || movable === turn;
   const dests = useMemo(() => (canMove ? legalDests(fen) : new Map()), [fen, canMove]);
@@ -126,20 +128,20 @@ function LiveBoard({ fen, orientation = 'w', movable = null, onMove, lastMove, s
     turnColor: turn === 'w' ? 'white' : 'black',
     check: inCheck(fen),
     lastMove: lastMove as Key[] | undefined,
-    coordinates: !preview,
+    coordinates: !preview && prefs.coordinates,
     viewOnly: !!preview,
     movable: {
       free: false,
       color: canMove ? (turn === 'w' ? 'white' : 'black') : undefined,
       dests: dests as Map<Key, Key[]>,
-      showDests: true,
+      showDests: prefs.moveDots,
     },
     draggable: { enabled: canMove, showGhost: true },
     selectable: { enabled: canMove },
     premovable: { enabled: false },
-    animation: { enabled: !preview, duration: 200 },
+    animation: { enabled: !preview && prefs.animation !== 'off', duration: ANIMATION_MS[prefs.animation] },
     highlight: {
-      lastMove: true,
+      lastMove: prefs.highlightLast,
       check: true,
       custom: new Map(Object.entries(highlights ?? {})) as Map<Key, string>,
     },
@@ -189,14 +191,20 @@ function LiveBoard({ fen, orientation = 'w', movable = null, onMove, lastMove, s
     api.current.set({ ...config, movable: { ...config.movable } });
     // Clear user-drawn shapes only when the position changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fen, orientation, canMove, lastMove?.[0], lastMove?.[1], JSON.stringify(shapes), JSON.stringify(highlights)]);
+  }, [fen, orientation, canMove, lastMove?.[0], lastMove?.[1], JSON.stringify(shapes), JSON.stringify(highlights), prefs]);
+
+  // Coordinates are only drawn when the board is (re)built.
+  useEffect(() => {
+    api.current?.redrawAll();
+  }, [prefs.coordinates]);
 
   const board = (
     <div className={`board ${preview ? 'board-preview' : ''} ${className ?? ''}`}>
       <div ref={el} className="cg-wrap" />
     </div>
   );
-  if (preview || evalBar === false) return board;
+  // evalBar={false} hides it where it would give answers away (puzzles, drills) – unless the user wants it everywhere.
+  if (preview || (evalBar === false && !prefs.evalEverywhere)) return board;
   return (
     <div className="board-wrap">
       <EvalBar fen={fen} orientation={orientation} />

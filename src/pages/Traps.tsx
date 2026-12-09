@@ -7,6 +7,7 @@ import { Button, EmptyState, Icon, LinkButton, Section } from '../components/ui'
 import { fenAfter, formatLine, lastMoveSquares, sanSquares, sideAtPly, sideName, tryMove, type Side } from '../lib/chess';
 import { TRAPS, type Trap } from '../data/traps';
 import { useFocusMode } from '../lib/focus';
+import { replyFactor } from '../lib/settings';
 
 export function TrapsPage({ id }: { id?: string }) {
   const trap = id ? TRAPS.find((t) => t.id === id) : undefined;
@@ -179,7 +180,7 @@ function TrapPlayer({ trap }: { trap: Trap }) {
   useEffect(() => {
     if (!interactive || ply >= N || sideAtPly(ply) === trap.trapper) return;
     const readNote = mode === 'learn' && ply > 0 && trap.notes[ply - 1];
-    const t = setTimeout(() => setPly((p) => p + 1), ply === 0 ? 500 : readNote ? 1800 : mode === 'learn' ? 900 : 650);
+    const t = setTimeout(() => setPly((p) => p + 1), (ply === 0 ? 500 : readNote ? 1800 : mode === 'learn' ? 900 : 650) * replyFactor());
     return () => clearTimeout(t);
   }, [interactive, mode, ply, N, trap]);
 
