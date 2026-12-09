@@ -6,7 +6,7 @@ import { HomePage } from './pages/Home';
 import { LibraryPage } from './pages/Library';
 import { OpeningPage } from './pages/Opening';
 import { LessonPage } from './pages/Lesson';
-import { ExplorerPage } from './pages/Explorer';
+import { AnalysisPage } from './pages/Analysis';
 import { RepertoirePage } from './pages/Repertoire';
 import { TrainPage } from './pages/Train';
 import { AboutPage } from './pages/About';
@@ -33,7 +33,7 @@ const NAV = [
 const MORE = [
   { path: 'courses', label: 'Free courses', icon: 'file', text: 'Free opening studies by titled players' },
   { path: 'games', label: 'My games', icon: 'chart', text: 'Find your weak openings' },
-  { path: 'explorer', label: 'Explorer', icon: 'compass', text: 'Master game statistics' },
+  { path: 'analysis', label: 'Analysis board', icon: 'compass', text: 'Engine, opening explorer, side lines' },
   { path: 'studies', label: 'Studies', icon: 'layers', text: 'Import PGN & Lichess studies' },
   { path: 'quiz', label: 'Opening quiz', icon: 'spark', text: 'Which openings suit you?' },
   { path: 'settings', label: 'Settings', icon: 'sliders', text: 'Board, pieces, eval bar, Lichess sign-in' },
@@ -144,7 +144,8 @@ export default function App() {
       library: 'Opening library',
       opening: 'Opening',
       lesson: 'Lesson',
-      explorer: 'Explorer',
+      explorer: 'Opening explorer',
+      analysis: 'Analysis board',
       repertoire: 'Repertoire',
       train: 'Train',
       about: 'About',
@@ -181,7 +182,10 @@ export default function App() {
       page = <LessonPage id={route.parts[1]} />;
       break;
     case 'explorer':
-      page = <ExplorerPage />;
+      page = <AnalysisPage key="explorer" explorerFirst />;
+      break;
+    case 'analysis':
+      page = <AnalysisPage key="analysis" />;
       break;
     case 'repertoire':
       page = <RepertoirePage id={route.parts[1]} />;

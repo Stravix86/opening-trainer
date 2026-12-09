@@ -197,7 +197,15 @@ function LiveBoard({ fen, orientation = 'w', movable = null, onMove, onSquare, l
     api.current.set({ ...config, movable: { ...config.movable } });
     // Clear user-drawn shapes only when the position changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fen, orientation, canMove, lastMove?.[0], lastMove?.[1], JSON.stringify(shapes), JSON.stringify(highlights), prefs]);
+  }, [fen, orientation, canMove, lastMove?.[0], lastMove?.[1], JSON.stringify(highlights), prefs]);
+
+  // Arrows can change many times a second (engine lines): redraw just them, so a piece
+  // the user has picked up stays picked up.
+  const shapesKey = JSON.stringify(shapes ?? []);
+  useEffect(() => {
+    api.current?.setAutoShapes(shapes ?? []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shapesKey]);
 
   // Board sounds: a knock for each move played on this board (forwards or back).
   const soundFen = useRef(fen);

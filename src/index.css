@@ -6128,3 +6128,64 @@ cg-board square.hl-sel { background: rgba(20, 110, 190, 0.42); }
 @media (max-width: 640px) {
   .home .home-hero { padding: 16px 14px; margin: 0 -6px; }
 }
+
+/* ---------- Analysis board ---------- */
+.an-moves {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 2px;
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 8px;
+  margin: 8px 0 4px;
+  background: var(--surface-2);
+  border-radius: 10px;
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+.an-moves.empty { color: var(--text-3); font-size: 14px; }
+.an-mv {
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.an-mv:hover { background: var(--surface-3); }
+.an-mv.current { background: var(--accent); color: #fff; }
+.an-no { color: var(--text-3); font-weight: 500; margin-right: 3px; }
+.an-mv.current .an-no { color: inherit; opacity: 0.75; }
+.an-var {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px;
+  font-size: 13.5px;
+  color: var(--text-2);
+}
+.an-var .an-mv { font-weight: 500; color: var(--text-2); }
+.an-var .an-mv.current { color: #fff; }
+.an-var::before { content: '('; color: var(--text-3); }
+.an-var::after { content: ')'; color: var(--text-3); }
+.an-var.d0 { flex-basis: 100%; padding-left: 10px; border-left: 2px solid color-mix(in srgb, var(--accent) 40%, transparent); }
+.an-node-actions { display: flex; gap: 14px; justify-content: flex-end; margin: 2px 0 4px; }
+.an-tools { flex-wrap: wrap; gap: 2px 4px; margin-top: 4px; }
+.an-load { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.an-load textarea {
+  width: 100%;
+  font: 13px/1.45 var(--mono);
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  resize: vertical;
+}
+.an-arrow-toggle { display: flex; align-items: center; gap: 8px; margin: 8px 0 4px; color: var(--text-2); }
+.analysis .tabs { margin-bottom: 10px; }
+.an-name { display: block; }
