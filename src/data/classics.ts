@@ -10,7 +10,7 @@ export interface Classic {
   black: string;
   event: string;
   year: number;
-  result: '1-0' | '0-1';
+  result: string;
   opening: string;
   /** Library opening id, when the opening is in the library. */
   openingId?: string;
@@ -21,7 +21,7 @@ export interface Classic {
   notes: Record<string, string>;
   /** Moves worth an exclamation mark – highlighted in the move list. */
   brilliant?: string[];
-  lesson: string;
+  lesson?: string;
   wiki?: string;
 }
 

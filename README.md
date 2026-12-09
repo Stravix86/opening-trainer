@@ -101,6 +101,8 @@ lines with best-move arrows, the opening explorer (masters / Lichess), FEN and P
 - **Replay with notes**: step through, or press ▶ to play on until the next note.
 - **Guess the move**: you play the winner's moves; the loser's are played for you. Your best score is kept per game.
 
+**World Championships** (`#/classics/wc`): every title match from Steinitz–Zukertort 1886 to Gukesh–Ding 2024, plus the 1948 and 2007 title tournaments, with 1,063 games. Each match has a short note, the score (with tie-breaks shown separately) and a running score per game, and every game opens in the same viewer. The game scores come from the Lichess [World Championships](https://lichess.org/page/world-championships) studies and the official Lichess broadcasts for 2021–2024. Only the moves and game details were kept, in `public/wc/<match>.json`, and they're loaded when you open a match. Games that match an annotated classic get its notes.
+
 The moves are the historical record. `node scripts/checkClassics.ts` replays every game with chess.js and checks that each note and marker points at a real move. The modern games were also checked against the Lichess masters database.
 
 ## Sounds
