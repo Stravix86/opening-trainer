@@ -562,7 +562,7 @@ function StudyViewer({ study, chIdx }: { study: Study; chIdx: number }) {
             </button>
             <label className="toggle">
               <input type="checkbox" checked={engine} onChange={() => setEngine(!engine)} />
-              <span>Engine lines</span>
+              <span>Engine<span className="hide-narrow"> lines</span></span>
             </label>
             <button className="icon-btn" onClick={() => setOrientation((o) => (o === 'w' ? 'b' : 'w'))} aria-label="Flip board">
               <Icon name="flip" />

@@ -8,7 +8,7 @@ import { sourceLabel, useExplorerSource } from '../lib/explorer';
 import { freqLabel, pctText, useLineFrequencies } from '../lib/frequency';
 import { fenAfter, formatLine, lastMoveSquares, sideAtPly, sideName, tryMove, turnOf, type Side } from '../lib/chess';
 import { nameLine, positionName } from '../lib/libraryIndex';
-import { href, movesParam, navigate, useRoute } from '../lib/router';
+import { href, movesParam, navigate, parseMovesParam, useRoute } from '../lib/router';
 import {
   addLine,
   allLines,
@@ -516,12 +516,15 @@ function toPgn(rep: Repertoire): string {
 }
 
 function Builder({ rep }: { rep: Repertoire }) {
-  const [path, setPath] = useState<string[]>([]);
-  const [ply, setPly] = useState(0);
+  // ?line=e4,e5,… opens the editor at that position (e.g. "Edit in my repertoire" from a lesson).
+  const [initialLine] = useState(() => parseMovesParam(new URLSearchParams(location.hash.split('?')[1] ?? '').get('line')));
+  const [path, setPath] = useState<string[]>(initialLine);
+  const [ply, setPly] = useState(initialLine.length);
   const [orientation, setOrientation] = useState<Side>(rep.side);
   const [confirmDelete, setConfirmDelete] = useState<null | 'move' | 'rep'>(null);
   const [renaming, setRenaming] = useState(false);
-  const [tab, setTab] = useState<'moves' | 'lines' | 'explorer' | 'tree'>('moves');
+  const [tab, setTab] = useState<'moves' | 'lines'>('moves');
+  const [linesView, setLinesView] = useState<'list' | 'tree'>('list');
   const training = useStore((s) => s.training);
 
   const stored = storedPrefix(rep.root, path);
@@ -622,7 +625,7 @@ function Builder({ rep }: { rep: Repertoire }) {
             <p className={`edit-hint ${where}`}>
               <Icon name="edit" size={15} />
               <span>
-                <strong>To add moves:</strong> play them on the board – yours and your opponent’s – then press <strong>Save line</strong>.
+                Play moves on the board to add them, then <strong>Save line</strong>.
               </span>
             </p>
           );
@@ -632,10 +635,8 @@ function Builder({ rep }: { rep: Repertoire }) {
 
   const due = lines.filter((l) => isDue(training[trainKey(rep.id, l)])).length;
   const TABS: [typeof tab, string][] = [
-    ['moves', 'Next moves'],
-    ['lines', `Lines ${lines.length}`],
-    ['explorer', 'Explorer'],
-    ['tree', 'Tree'],
+    ['moves', 'Moves here'],
+    ['lines', `All lines · ${lines.length}`],
   ];
 
   return (
@@ -736,13 +737,12 @@ function Builder({ rep }: { rep: Repertoire }) {
                 <strong>{name || (shown.length ? formatLine(shown.slice(-6), Math.max(0, shown.length - 6)) : 'Starting position')}</strong>
               </div>
             </div>
-            <MoveList
+            {path.length > 0 && <MoveList
               sans={path}
               ply={ply}
               onSelect={go}
               classFor={(i) => (i >= stored ? 'draft' : undefined)}
-              emptyText={empty ? 'Empty so far – play your first move on the board.' : 'Play a move on the board, or pick one below.'}
-            />
+            />}
 
             <div className="tabs rep-tabs" role="tablist">
               {TABS.map(([k, label]) => (
@@ -760,11 +760,7 @@ function Builder({ rep }: { rep: Repertoire }) {
                   ) : children.length === 0 ? (
                     <p className="muted small">
                       {yourTurn ? 'No move saved for you here yet. ' : 'No replies prepared here yet. '}
-                      Play one on the board, or{' '}
-                      <button className="linkish" onClick={() => setTab('explorer')}>
-                        see what strong players choose
-                      </button>
-                      .
+                      Play one on the board, or pick one from the list below.
                     </p>
                   ) : (
                     <>
@@ -792,10 +788,8 @@ function Builder({ rep }: { rep: Repertoire }) {
                           </span>
                         ))}
                       </div>
-                      <p className="muted small">
-                        {yourTurn && children.length > 1
-                          ? 'Training accepts any of them. Click one to follow it, or play a new move on the board to add it.'
-                          : 'Click a move to follow it, or play a different move on the board to add a new branch.'}
+                      <p className="muted xsmall rep-chip-hint">
+                        {yourTurn && children.length > 1 ? 'Training accepts any of them. ' : ''}Tap one to follow it, or play a different move to add a branch.
                       </p>
                     </>
                   )}
@@ -820,9 +814,22 @@ function Builder({ rep }: { rep: Repertoire }) {
                       />
                     </div>
                   )}
+                  <div className="rep-explorer">
+                    <ExplorerPanel fen={fen} onPlay={play} repMoves={new Set(children.map((c) => c.san))} title="What players choose here" maxRows={8} />
+                  </div>
                 </>
               )}
-              {tab === 'lines' && (
+              {tab === 'lines' && !empty && (
+                <div className="seg seg-sm rep-lines-view">
+                  <button className={linesView === 'list' ? 'active' : ''} onClick={() => setLinesView('list')}>
+                    <Icon name="list" size={14} /> List
+                  </button>
+                  <button className={linesView === 'tree' ? 'active' : ''} onClick={() => setLinesView('tree')}>
+                    <Icon name="tree" size={14} /> Tree
+                  </button>
+                </div>
+              )}
+              {tab === 'lines' && linesView === 'list' && (
                 <LinesList
                   rep={rep}
                   lines={lines}
@@ -833,8 +840,7 @@ function Builder({ rep }: { rep: Repertoire }) {
                   }}
                 />
               )}
-              {tab === 'explorer' && <ExplorerPanel fen={fen} onPlay={play} repMoves={new Set(children.map((c) => c.san))} />}
-              {tab === 'tree' &&
+              {tab === 'lines' && linesView === 'tree' &&
                 (empty ? (
                   <p className="muted small">
                     Empty so far. Play your first move on the board, then press <strong>Save line</strong>.

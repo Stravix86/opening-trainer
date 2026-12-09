@@ -12,8 +12,8 @@ import { AddToRepertoireDialog } from '../components/AddToRepertoire';
 import { Button, EmptyState, Icon, LinkButton, Section, SideBadge } from '../components/ui';
 import { fenAfter, formatLine, lastMoveSquares, sanSquares, sideAtPly, sideName, tryMove, type Side } from '../lib/chess';
 import { formatCount, sourceLabel, useExplorerSource, useMastersBranches, useMastersLine, type BranchOpts } from '../lib/explorer';
-import { href, navigate, replaceQuery, useRoute } from '../lib/router';
-import { markChapter, useStore, visitChapter } from '../lib/store';
+import { href, movesParam, navigate, replaceQuery, useRoute } from '../lib/router';
+import { markChapter, storedPrefix, useStore, visitChapter } from '../lib/store';
 import { SourceList } from './Sources';
 import { useFocusMode } from '../lib/focus';
 
@@ -205,7 +205,8 @@ function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; 
   const [flash, setFlash] = useState<Record<string, string>>({});
   const [explore, setExplore] = useState<{ base: number; moves: string[] } | null>(null);
   const [orientation, setOrientation] = useState(user);
-  const [adding, setAdding] = useState<null | { line: string[]; comments?: Record<number, string>; extra?: string[][] }>(null);
+  const [adding, setAdding] = useState<null | { line: string[]; comments?: Record<number, string>; extra?: string[][]; openAt?: string[] }>(null);
+  const reps = useStore((s) => s.repertoires);
   const [revealed, setRevealed] = useState(false);
   const [misses, setMisses] = useState<Record<string, number>>({});
   const [engineOn, setEngineOn] = useState(() => readLs(ENGINE_KEY, '0') === '1');
@@ -327,6 +328,19 @@ function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; 
       return;
     }
     goto(ply - 1);
+  };
+
+  /** Jump to this position in your repertoire – adding the lesson line first if it isn't there yet. */
+  const editInRepertoire = () => {
+    const at = explore ? [...sans.slice(0, explore.base), ...explore.moves] : sans.slice(0, ply);
+    const mine = reps.filter((r) => r.side === user);
+    const has = mine.find((r) => at.length > 0 && storedPrefix(r.root, at) === at.length);
+    if (has) {
+      navigate(`/repertoire/${has.id}?line=${movesParam(at)}`);
+      return;
+    }
+    const line = explore ? at : sans;
+    setAdding({ line, comments: commentsFor(line), openAt: at });
   };
 
   useArrowKeys({
@@ -638,6 +652,9 @@ function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; 
               <Button icon="plus" onClick={() => setAdding({ line: sans, comments: commentsFor(sans), extra: allLearned ? allLines.filter((l) => l.join(' ') !== sans.join(' ')) : undefined })}>
                 {allLearned && lines.length > 1 ? `Add all ${lines.length} lines` : 'Add to repertoire'}
               </Button>
+              <Button variant="ghost" icon="edit" onClick={editInRepertoire}>
+                Edit in repertoire
+              </Button>
             </div>
             <div className="complete-foot small">
               <button className="linkish" onClick={restartLearn}>
@@ -724,6 +741,9 @@ function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; 
               >
                 {practicedLines.length > 1 ? `Add all ${practicedLines.length} lines` : 'Add to repertoire'}
               </Button>
+              <Button variant="ghost" icon="edit" onClick={editInRepertoire}>
+                Edit in repertoire
+              </Button>
             </div>
             {userPlies.some((x) => misses[missKey(x)]) && (
               <p className="muted small">
@@ -754,22 +774,25 @@ function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; 
         <div className="board-col">
           <Board fen={fen} orientation={orientation} movable={movable} onMove={onMove} lastMove={lastMove} shapes={shapes} highlights={flash} />
           <div className="board-controls">
-            <button className="icon-btn step-btn" onClick={prev} aria-label="Previous move" disabled={practicing && !explore && !practiceDone}>
+            <button className="icon-btn step-btn" onClick={prev} aria-label="Previous move" disabled={!explore && ply === 0}>
               <Icon name="left" />
             </button>
             <button className="icon-btn step-btn" onClick={next} aria-label="Next move" disabled={!!explore || (atFrontier && (finished || practicing))}>
               <Icon name="right" />
             </button>
             <span className="grow" />
-            <button className="icon-btn" onClick={() => goto(0)} aria-label="Go to start" disabled={!!explore || practicing}>
+            <button className="icon-btn" onClick={() => goto(0)} aria-label="Go to start" disabled={!!explore || ply === 0}>
               <Icon name="first" />
             </button>
             <button className="icon-btn" onClick={() => goto(reached)} aria-label="Go to latest move" disabled={!!explore}>
               <Icon name="last" />
             </button>
+            <button className="icon-btn" onClick={editInRepertoire} aria-label="Edit in my repertoire" title="Edit this line in my repertoire">
+              <Icon name="edit" />
+            </button>
             <label className={`toggle ${engineAllowed ? '' : 'disabled'}`} title={engineAllowed ? 'Show Stockfish’s best lines' : 'Engine lines unlock once you finish the line or start exploring'}>
               <input type="checkbox" checked={engineOn && engineAllowed} onChange={toggleEngine} disabled={!engineAllowed} />
-              <span>Engine lines</span>
+              <span>Engine<span className="hide-narrow"> lines</span></span>
             </label>
             <button className="icon-btn" onClick={() => setOrientation((o) => (o === 'w' ? 'b' : 'w'))} aria-label="Flip board" title="Flip board (F)">
               <Icon name="flip" />
@@ -899,7 +922,7 @@ function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; 
             <MoveList
               sans={sans}
               ply={explore ? -1 : ply}
-              onSelect={practicing && !practiceDone ? () => {} : goto}
+              onSelect={goto}
               maxSelectable={reached}
               classFor={(i) => (i >= reached ? 'locked' : i < skip ? 'pre' : steps[i]?.alt ? 'alt' : steps[i]?.games !== undefined ? 'master' : undefined)}
             />
@@ -949,7 +972,7 @@ function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; 
       </div>
 
       {adding && (
-        <AddToRepertoireDialog line={adding.line} side={user} suggestedName={opening.name} comments={adding.comments} extraLines={adding.extra} onClose={() => setAdding(null)} />
+        <AddToRepertoireDialog line={adding.line} side={user} suggestedName={opening.name} comments={adding.comments} extraLines={adding.extra} openAt={adding.openAt} onClose={() => setAdding(null)} />
       )}
     </div>
   );
