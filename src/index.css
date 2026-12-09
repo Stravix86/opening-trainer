@@ -6196,3 +6196,4 @@ cg-board square.hl-sel { background: rgba(20, 110, 190, 0.42); }
 .new-rep-pgn .btn-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
 .new-rep-pgn textarea { width: 100%; }
 .new-rep-pgn-error { color: var(--bad); margin: 6px 0 0; }
+.blind-level { display: inline-flex; align-items: center; gap: 6px; }
