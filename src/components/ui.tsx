@@ -1,0 +1,325 @@
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { formatCount, pct } from '../lib/explorer';
+
+/* ---------------- icons ---------------- */
+const P: Record<string, string> = {
+  home: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z',
+  book: 'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 21V5M8 7h7',
+  compass: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15.5 8.5l-2 5-5 2 2-5z',
+  tree: 'M6 3v6M6 9a3 3 0 0 0 3 3h6M6 9v12M15 12a3 3 0 1 0 6 0 3 3 0 0 0-6 0zM3 21h6',
+  target: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01',
+  info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8h.01',
+  left: 'M15 18l-6-6 6-6',
+  right: 'M9 18l6-6-6-6',
+  first: 'M17 18l-6-6 6-6M7 6v12',
+  last: 'M7 18l6-6-6-6M17 6v12',
+  flip: 'M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3',
+  plus: 'M12 5v14M5 12h14',
+  trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
+  check: 'M5 12l5 5L20 7',
+  x: 'M6 6l12 12M18 6L6 18',
+  bulb: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z',
+  play: 'M7 4l13 8-13 8z',
+  retry: 'M4 4v6h6M20 20v-6h-6M5 15a7 7 0 0 0 12.5 2M19 9A7 7 0 0 0 6.5 7',
+  search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-5-5',
+  external: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',
+  edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
+  eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  star: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z',
+  download: 'M12 4v12M7 11l5 5 5-5M4 20h16',
+  up: 'M6 15l6-6 6 6',
+  down: 'M6 9l6 6 6-6',
+  alert: 'M12 3l10 18H2zM12 10v5M12 18h.01',
+  crown: 'M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5zM5 19h14',
+  chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+  layers: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5M3 17.5l9 5 9-5',
+  spark: 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6',
+  cloudOff: 'M3 3l18 18M8 8a5 5 0 0 0-3 9h12M17.5 17.5A4 4 0 0 0 18 10h-1.3A7 7 0 0 0 10 5',
+};
+
+export function Icon({ name, size = 18, className }: { name: keyof typeof P | string; size?: number; className?: string }) {
+  return (
+    <svg
+      className={`icon ${className ?? ''}`}
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d={P[name] ?? ''} />
+    </svg>
+  );
+}
+
+/* ---------------- buttons ---------------- */
+type BtnProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'success';
+  size?: 'sm' | 'md' | 'lg';
+  icon?: string;
+  iconRight?: string;
+};
+export function Button({ variant = 'secondary', size = 'md', icon, iconRight, children, className, ...rest }: BtnProps) {
+  return (
+    <button className={`btn btn-${variant} btn-${size} ${className ?? ''}`} {...rest}>
+      {icon && <Icon name={icon} size={size === 'sm' ? 15 : 17} />}
+      {children}
+      {iconRight && <Icon name={iconRight} size={size === 'sm' ? 15 : 17} />}
+    </button>
+  );
+}
+
+export function LinkButton({
+  href,
+  variant = 'secondary',
+  size = 'md',
+  icon,
+  iconRight,
+  children,
+  className,
+  target,
+}: {
+  href: string;
+  variant?: BtnProps['variant'];
+  size?: BtnProps['size'];
+  icon?: string;
+  iconRight?: string;
+  children?: ReactNode;
+  className?: string;
+  target?: string;
+}) {
+  return (
+    <a
+      href={href}
+      target={target}
+      rel={target ? 'noreferrer' : undefined}
+      className={`btn btn-${variant} btn-${size} ${className ?? ''}`}
+    >
+      {icon && <Icon name={icon} size={size === 'sm' ? 15 : 17} />}
+      {children}
+      {iconRight && <Icon name={iconRight} size={size === 'sm' ? 15 : 17} />}
+    </a>
+  );
+}
+
+/* ---------------- results bar ---------------- */
+export function ResultBar({
+  white,
+  draws,
+  black,
+  compact,
+}: {
+  white: number;
+  draws: number;
+  black: number;
+  compact?: boolean;
+}) {
+  const t = white + draws + black;
+  const w = pct(white, t),
+    d = pct(draws, t),
+    b = pct(black, t);
+  const lbl = (v: number) => (v >= (compact ? 18 : 12) ? `${Math.round(v)}%` : '');
+  return (
+    <div
+      className={`resultbar ${compact ? 'compact' : ''}`}
+      title={`White wins ${w.toFixed(1)}% · Draws ${d.toFixed(1)}% · Black wins ${b.toFixed(1)}% (${t.toLocaleString()} games)`}
+      role="img"
+      aria-label={`White ${Math.round(w)} percent, draws ${Math.round(d)} percent, Black ${Math.round(b)} percent`}
+    >
+      <span className="rb-w" style={{ width: `${w}%` }}>
+        {lbl(w)}
+      </span>
+      <span className="rb-d" style={{ width: `${d}%` }}>
+        {lbl(d)}
+      </span>
+      <span className="rb-b" style={{ width: `${b}%` }}>
+        {lbl(b)}
+      </span>
+    </div>
+  );
+}
+
+export function GamesCount({ n }: { n: number }) {
+  return <span title={`${n.toLocaleString()} games`}>{formatCount(n)}</span>;
+}
+
+/* ---------------- rating dots ---------------- */
+export function Dots({ value, max = 5, tone = 'neutral' }: { value: number; max?: number; tone?: 'neutral' | 'good' | 'warn' }) {
+  return (
+    <span className={`dots dots-${tone}`} aria-label={`${value} of ${max}`} title={`${value} / ${max}`}>
+      {Array.from({ length: max }, (_, i) => (
+        <i key={i} className={i < value ? 'on' : ''} />
+      ))}
+    </span>
+  );
+}
+
+/* ---------------- empty / error ---------------- */
+export function EmptyState({
+  icon = 'info',
+  title,
+  children,
+  action,
+}: {
+  icon?: string;
+  title: string;
+  children?: ReactNode;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="empty">
+      <div className="empty-icon">
+        <Icon name={icon} size={26} />
+      </div>
+      <h3>{title}</h3>
+      {children && <div className="empty-text">{children}</div>}
+      {action && <div className="empty-action">{action}</div>}
+    </div>
+  );
+}
+
+/* ---------------- modal ---------------- */
+export function Modal({
+  title,
+  onClose,
+  children,
+  footer,
+  width = 480,
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+  footer?: ReactNode;
+  width?: number;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    const first = ref.current?.querySelector<HTMLElement>('input, select, textarea, button.btn-primary');
+    first?.focus();
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="modal" role="dialog" aria-modal="true" aria-label={title} style={{ maxWidth: width }} ref={ref}>
+        <div className="modal-head">
+          <h3>{title}</h3>
+          <button className="icon-btn" onClick={onClose} aria-label="Close">
+            <Icon name="x" />
+          </button>
+        </div>
+        <div className="modal-body">{children}</div>
+        {footer && <div className="modal-foot">{footer}</div>}
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- toast ---------------- */
+interface ToastItem {
+  id: number;
+  text: string;
+  tone: 'ok' | 'error' | 'info';
+  action?: { label: string; href: string };
+}
+let toasts: ToastItem[] = [];
+const tl = new Set<() => void>();
+let tid = 0;
+export function toast(text: string, opts: { tone?: ToastItem['tone']; action?: ToastItem['action'] } = {}) {
+  const t: ToastItem = { id: ++tid, text, tone: opts.tone ?? 'ok', action: opts.action };
+  toasts = [...toasts, t];
+  tl.forEach((l) => l());
+  setTimeout(() => {
+    toasts = toasts.filter((x) => x.id !== t.id);
+    tl.forEach((l) => l());
+  }, 4200);
+}
+export function Toasts() {
+  const list = useSyncExternalStore(
+    (cb) => {
+      tl.add(cb);
+      return () => tl.delete(cb);
+    },
+    () => toasts,
+  );
+  return (
+    <div className="toasts" aria-live="polite">
+      {list.map((t) => (
+        <div key={t.id} className={`toast toast-${t.tone}`}>
+          <Icon name={t.tone === 'error' ? 'alert' : t.tone === 'info' ? 'info' : 'check'} size={16} />
+          <span>{t.text}</span>
+          {t.action && (
+            <a href={t.action.href} className="toast-action">
+              {t.action.label}
+            </a>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* ---------------- misc ---------------- */
+export function Tag({ children, tone }: { children: ReactNode; tone?: 'w' | 'b' | 'accent' | 'muted' | 'warn' }) {
+  return <span className={`tag ${tone ? 'tag-' + tone : ''}`}>{children}</span>;
+}
+
+export function SideBadge({ side }: { side: 'w' | 'b' }) {
+  return (
+    <span className={`side-badge side-${side}`}>
+      <i />
+      {side === 'w' ? 'White' : 'Black'}
+    </span>
+  );
+}
+
+export function Tabs<T extends string>({
+  value,
+  onChange,
+  options,
+}: {
+  value: T;
+  onChange: (v: T) => void;
+  options: { value: T; label: ReactNode }[];
+}) {
+  return (
+    <div className="tabs" role="tablist">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          role="tab"
+          aria-selected={value === o.value}
+          className={value === o.value ? 'active' : ''}
+          onClick={() => onChange(o.value)}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function InfoTip({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <span className="infotip">
+      <button className="icon-btn tiny" onClick={() => setOpen(!open)} aria-label="More info" aria-expanded={open}>
+        <Icon name="info" size={15} />
+      </button>
+      {open && (
+        <span className="infotip-pop" role="note" onClick={() => setOpen(false)}>
+          {children}
+        </span>
+      )}
+    </span>
+  );
+}
+
+export function Spinner() {
+  return <span className="spinner" aria-label="Loading" />;
+}

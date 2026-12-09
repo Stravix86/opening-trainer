@@ -1,0 +1,247 @@
+import {
+  MIN_RELIABLE_GAMES,
+  RATING_BANDS,
+  SPEED_SETS,
+  pct,
+  setDbSetting,
+  sourceLabel,
+  useExplorer,
+  useExplorerSource,
+} from '../lib/explorer';
+import { connectLichess, disconnectLichess, useLichessAuth } from '../lib/lichessAuth';
+import { libraryMovesAt } from '../lib/libraryIndex';
+import { Button, GamesCount, Icon, InfoTip, ResultBar, Spinner } from './ui';
+
+/** Choose the statistics source: Lichess Masters, or Lichess online games filtered by rating and speed. */
+export function DbPicker({ compact = false }: { compact?: boolean }) {
+  const { setting, connected } = useExplorerSource();
+  const auth = useLichessAuth();
+  const wantsLichess = setting.db === 'lichess';
+  return (
+    <div className={`db-picker ${compact ? 'compact' : ''}`}>
+      <div className="seg seg-sm" role="radiogroup" aria-label="Games database">
+        <button role="radio" aria-checked={wantsLichess} className={wantsLichess ? 'active' : ''} onClick={() => setDbSetting({ db: 'lichess' })}>
+          Lichess online
+        </button>
+        <button role="radio" aria-checked={!wantsLichess} className={!wantsLichess ? 'active' : ''} onClick={() => setDbSetting({ db: 'masters' })}>
+          Masters
+        </button>
+      </div>
+      {wantsLichess && connected && (
+        <>
+          <select className="select select-sm" value={setting.band} onChange={(e) => setDbSetting({ band: e.target.value })} aria-label="Rating range">
+            {RATING_BANDS.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.label}
+              </option>
+            ))}
+          </select>
+          {!compact && (
+            <select className="select select-sm" value={setting.speed} onChange={(e) => setDbSetting({ speed: e.target.value })} aria-label="Time controls">
+              {SPEED_SETS.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.label}
+                </option>
+              ))}
+            </select>
+          )}
+        </>
+      )}
+      {wantsLichess && !connected && (
+        <div className="db-connect">
+          <span className="muted xsmall">
+            {auth.status === 'connecting'
+              ? 'Connecting…'
+              : auth.error || 'Lichess asks you to sign in to use its online games database. Showing Masters until then.'}
+          </span>
+          <Button size="sm" variant="primary" onClick={() => connectLichess()} disabled={auth.status === 'connecting'}>
+            Connect Lichess
+          </Button>
+        </div>
+      )}
+      {wantsLichess && connected && !compact && (
+        <span className="muted xsmall">
+          Signed in as {auth.auth?.username} ·{' '}
+          <button className="linkish xsmall" onClick={disconnectLichess}>
+            disconnect
+          </button>
+        </span>
+      )}
+    </div>
+  );
+}
+
+export function StatsExplainer() {
+  return (
+    <>
+      <strong>What these numbers mean.</strong> Each row shows how games continued from this position in the{' '}
+      <a href="https://lichess.org/analysis#explorer" target="_blank" rel="noreferrer">
+        Lichess opening explorer
+      </a>
+      : either <em>Lichess online</em> games (filtered to the rating range and time controls you pick – closest to what your
+      opponents actually play) or <em>Masters</em> (over-the-board games between strong, mostly titled players). The bar shows
+      the share of games won by White, drawn, and won by Black – results, not a computer evaluation. Rows with fewer than{' '}
+      {MIN_RELIABLE_GAMES} games are faded: the sample is too small to be reliable.
+    </>
+  );
+}
+
+export function ExplorerPanel({
+  fen,
+  onPlay,
+  repMoves,
+  title = 'Candidate moves',
+  maxRows = 12,
+}: {
+  fen: string;
+  onPlay?: (san: string) => void;
+  repMoves?: Set<string>;
+  title?: string;
+  maxRows?: number;
+}) {
+  const { src } = useExplorerSource();
+  const st = useExplorer(fen, src);
+  const lib = libraryMovesAt(fen);
+
+  const header = (
+    <>
+      <div className="panel-head">
+        <h3>
+          {title} <span className="muted small">· {sourceLabel(src)}</span>
+        </h3>
+        <InfoTip>
+          <StatsExplainer />
+        </InfoTip>
+      </div>
+      <DbPicker compact />
+    </>
+  );
+
+  const fallback = lib.length > 0 && (
+    <div className="fallback">
+      <div className="muted small">Moves from this site’s opening library (no statistics):</div>
+      <div className="chips">
+        {lib.map((m) => (
+          <button key={m.san} className="chip" onClick={() => onPlay?.(m.san)} title={m.sources.map((s) => s.variation?.name ?? s.opening.name).join(', ')}>
+            {m.san}
+            {repMoves?.has(m.san) && <Icon name="check" size={13} />}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+
+  if (st.status === 'loading' || st.status === 'idle')
+    return (
+      <div className="explorer-panel">
+        {header}
+        <div className="ex-loading">
+          <Spinner /> Loading statistics…
+        </div>
+      </div>
+    );
+
+  if (st.status === 'error')
+    return (
+      <div className="explorer-panel">
+        {header}
+        <div className="notice notice-warn">
+          <Icon name="cloudOff" />
+          <div>
+            <strong>Statistics unavailable.</strong> {st.error.message}
+            <div style={{ marginTop: 8 }}>
+              <Button size="sm" icon="retry" onClick={st.retry}>
+                Retry
+              </Button>
+            </div>
+          </div>
+        </div>
+        {fallback}
+      </div>
+    );
+
+  const d = st.data!;
+  if (!d.moves.length)
+    return (
+      <div className="explorer-panel">
+        {header}
+        <div className="notice">
+          <Icon name="info" />
+          <div>
+            No {src.db === 'masters' ? 'master' : 'Lichess'} games {d.total ? 'continued from' : 'reached'} this position with these filters. That
+            usually means the line is rare – it may still be perfectly playable.
+          </div>
+        </div>
+        {fallback}
+      </div>
+    );
+
+  const libSet = new Set(lib.map((m) => m.san));
+  return (
+    <div className="explorer-panel">
+      {header}
+      <table className="ex-table">
+        <thead>
+          <tr>
+            <th>Move</th>
+            <th className="num">Games</th>
+            <th>
+              <span className="legend">
+                <i className="lw" /> White <i className="ld" /> Draw <i className="lb" /> Black
+              </span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {d.moves.slice(0, maxRows).map((m) => {
+            const small = m.total < MIN_RELIABLE_GAMES;
+            return (
+              <tr
+                key={m.uci}
+                className={`${onPlay ? 'clickable' : ''} ${small ? 'small-sample' : ''}`}
+                onClick={() => onPlay?.(m.san)}
+                tabIndex={onPlay ? 0 : undefined}
+                onKeyDown={(e) => e.key === 'Enter' && onPlay?.(m.san)}
+              >
+                <td className="ex-move">
+                  <strong>{m.san}</strong>
+                  {repMoves?.has(m.san) && (
+                    <span className="in-rep" title="In your repertoire">
+                      <Icon name="check" size={13} />
+                    </span>
+                  )}
+                  {libSet.has(m.san) && !repMoves?.has(m.san) && (
+                    <span className="in-lib" title="Covered in the opening library">
+                      <Icon name="book" size={12} />
+                    </span>
+                  )}
+                </td>
+                <td className="num">
+                  <GamesCount n={m.total} />
+                  <span className="muted small"> {Math.round(pct(m.total, d.total))}%</span>
+                </td>
+                <td className="bar-cell">
+                  <ResultBar white={m.white} draws={m.draws} black={m.black} compact />
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+        <tfoot>
+          <tr>
+            <td>All</td>
+            <td className="num">
+              <GamesCount n={d.total} />
+            </td>
+            <td className="bar-cell">
+              <ResultBar white={d.white} draws={d.draws} black={d.black} compact />
+            </td>
+          </tr>
+        </tfoot>
+      </table>
+      {d.total < MIN_RELIABLE_GAMES && (
+        <p className="muted small">Only {d.total} master games reached this position – treat percentages with caution.</p>
+      )}
+    </div>
+  );
+}
