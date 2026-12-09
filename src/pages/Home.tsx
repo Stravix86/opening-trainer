@@ -17,11 +17,12 @@ const STEPS = [
 const TILES = [
   { to: '#/library', icon: 'book', title: 'Learn an opening', text: `Guided lessons for ${OPENINGS.length} openings` },
   { to: '#/train', icon: 'target', title: 'Train my moves', text: 'Play your saved lines from memory' },
+  { to: '#/puzzles', icon: 'puzzle', title: 'Solve puzzles', text: 'Tactics from easy to master level' },
   { to: '#/endgames', icon: 'flag', title: 'Practise endgames', text: `${TOPICS.length} must-know endings, step by step` },
-  { to: '#/quiz', icon: 'spark', title: 'Find my openings', text: '11 quick questions → openings that suit you' },
 ];
 
 const MORE_LINKS = [
+  { to: '#/quiz', icon: 'spark', label: 'Find my openings' },
   { to: '#/traps', icon: 'alert', label: 'Opening traps' },
   { to: '#/masters', icon: 'crown', label: 'How masters play' },
   { to: '#/courses', icon: 'file', label: 'Free courses' },

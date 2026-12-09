@@ -66,6 +66,19 @@ node scripts/check-popularity.ts # flags lesson/variation moves rarely played in
   breakthrough lesson, beyond the tablebase, was checked with Stockfish. Explanations are original
   summaries of standard endgame theory; famous positions (Réti, Capablanca, Grigoriev,
   Gligorić–Fischer) are credited in the lessons.
+- `public/puzzles.json` – a curated sample of the [Lichess puzzle database](https://database.lichess.org/#puzzles)
+  (CC0 / public domain): popular puzzles (popularity ≥ 88) with a settled rating (deviation ≤ 90),
+  balanced from 800 to about 3000 with most of the set above 2000, plus a pool of long (4+ move)
+  calculation puzzles. Rebuild with `scripts/sample-puzzles.py` (streams the 300 MB file, keeps
+  only the sample). Loaded on demand, so it doesn't slow down the rest of the site.
+
+## Puzzles
+
+Rated training (Elo, larger steps while your rating settles; only your first try at a puzzle
+counts), four difficulty levels (−250 / ±0 / +200 / +450 around your rating), themes, hard
+calculation (4+ moves, 1900+), a review pile for misses (back after 1, 3, 7, 16, 35 days), and the
+Woodpecker method: fixed sets solved in timed cycles. Any checkmating move is accepted, as on
+Lichess. Progress is part of the main saved state, so backups include it.
 
 ## Spaced repetition
 

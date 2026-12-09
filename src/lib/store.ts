@@ -67,6 +67,53 @@ export interface EndgameProgress {
   updatedAt: number;
 }
 
+/* ---------- puzzles ---------- */
+export interface PuzzleAttempt {
+  /** Result of the latest try: true = solved with no mistakes, hints or solution shown. */
+  ok: boolean;
+  n: number; // tries
+  at: number;
+  ms: number; // time of the latest try
+}
+export interface WoodpeckerCycle {
+  startedAt: number;
+  finishedAt?: number;
+  pos: number; // puzzles done in this cycle
+  solved: number;
+  failed: number;
+  ms: number; // solving time (excludes time away)
+}
+export interface WoodpeckerSet {
+  id: string;
+  name: string;
+  ids: string[];
+  createdAt: number;
+  cycles: WoodpeckerCycle[];
+}
+export interface PuzzleState {
+  rating: number;
+  games: number; // rated puzzles played
+  ratingLog: number[]; // recent ratings, newest last
+  history: Record<string, PuzzleAttempt>;
+  /** Missed puzzles, brought back with spaced repetition. */
+  review: Record<string, { box: number; due: number }>;
+  sets: WoodpeckerSet[];
+  day: { key: string; solved: number; tried: number };
+  streak: number; // clean solves in a row
+  best: number; // best streak
+}
+export const emptyPuzzles = (): PuzzleState => ({
+  rating: 1500,
+  games: 0,
+  ratingLog: [],
+  history: {},
+  review: {},
+  sets: [],
+  day: { key: '', solved: 0, tried: 0 },
+  streak: 0,
+  best: 0,
+});
+
 export interface AppState {
   version: 1;
   repertoires: Repertoire[];
@@ -74,12 +121,13 @@ export interface AppState {
   training: Record<string, LineProgress>; // key: `${repId}|${line}`
   lessons: Record<string, LessonProgress>;
   endgames: Record<string, EndgameProgress>;
+  puzzles: PuzzleState;
   seeded: boolean;
 }
 
 const KEY = 'ot.state.v1';
 
-const empty = (): AppState => ({ version: 1, repertoires: [], studies: [], training: {}, lessons: {}, endgames: {}, seeded: false });
+const empty = (): AppState => ({ version: 1, repertoires: [], studies: [], training: {}, lessons: {}, endgames: {}, puzzles: emptyPuzzles(), seeded: false });
 
 function load(): AppState {
   try {
@@ -87,7 +135,7 @@ function load(): AppState {
     if (!raw) return empty();
     const s = JSON.parse(raw);
     if (s?.version !== 1) return empty();
-    return { ...empty(), ...s };
+    return { ...empty(), ...s, puzzles: { ...emptyPuzzles(), ...(s.puzzles ?? {}) } };
   } catch {
     return empty();
   }
@@ -427,5 +475,10 @@ export function resetAll() {
 }
 
 export function importState(s: AppState) {
-  commit({ ...empty(), ...s, version: 1 });
+  commit({ ...empty(), ...s, puzzles: { ...emptyPuzzles(), ...(s.puzzles ?? {}) }, version: 1 });
+}
+
+/** Puzzle progress lives in the main state so it's part of the backup file. */
+export function updatePuzzles(fn: (p: PuzzleState) => PuzzleState) {
+  commit({ ...state, puzzles: fn(state.puzzles) });
 }

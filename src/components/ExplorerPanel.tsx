@@ -10,6 +10,9 @@ import {
 } from '../lib/explorer';
 import { connectLichess, disconnectLichess, useLichessAuth } from '../lib/lichessAuth';
 import { libraryMovesAt } from '../lib/libraryIndex';
+import { moveInsights, TAG_LABEL } from '../lib/moveInsights';
+import { turnOf } from '../lib/chess';
+import { Fragment } from 'react';
 import { Button, GamesCount, Icon, InfoTip, ResultBar, Spinner } from './ui';
 
 /** Choose the statistics source: Lichess Masters, or Lichess online games filtered by rating and speed. */
@@ -177,6 +180,7 @@ export function ExplorerPanel({
     );
 
   const libSet = new Set(lib.map((m) => m.san));
+  const insights = moveInsights(d, turnOf(fen), MIN_RELIABLE_GAMES);
   return (
     <div className="explorer-panel">
       {header}
@@ -195,10 +199,11 @@ export function ExplorerPanel({
         <tbody>
           {d.moves.slice(0, maxRows).map((m) => {
             const small = m.total < MIN_RELIABLE_GAMES;
+            const ins = insights.get(m.san);
             return (
+              <Fragment key={m.uci}>
               <tr
-                key={m.uci}
-                className={`${onPlay ? 'clickable' : ''} ${small ? 'small-sample' : ''}`}
+                className={`ex-main ${onPlay ? 'clickable' : ''} ${small ? 'small-sample' : ''}`}
                 onClick={() => onPlay?.(m.san)}
                 tabIndex={onPlay ? 0 : undefined}
                 onKeyDown={(e) => e.key === 'Enter' && onPlay?.(m.san)}
@@ -224,6 +229,19 @@ export function ExplorerPanel({
                   <ResultBar white={m.white} draws={m.draws} black={m.black} compact />
                 </td>
               </tr>
+              {ins && (
+                <tr className={`ex-note ${onPlay ? 'clickable' : ''} ${small ? 'small-sample' : ''}`} onClick={() => onPlay?.(m.san)}>
+                  <td colSpan={3}>
+                    {ins.tags.map((t) => (
+                      <span key={t} className={`mi-tag mi-${t}`}>
+                        {TAG_LABEL[t]}
+                      </span>
+                    ))}
+                    <span className="mi-text">{ins.text}</span>
+                  </td>
+                </tr>
+              )}
+              </Fragment>
             );
           })}
         </tbody>
