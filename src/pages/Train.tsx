@@ -7,6 +7,7 @@ import { Button, EmptyState, Icon, LinkButton, Modal, Section, SideBadge } from 
 import { fenAfter, formatLine, lastMoveSquares, sanSquares, sideAtPly, sideName, tryMove, type Side } from '../lib/chess';
 import { nameLine, positionName } from '../lib/libraryIndex';
 import { href, parseMovesParam, replaceQuery, useRoute } from '../lib/router';
+import { useFocusMode } from '../lib/focus';
 import {
   INTERVAL_DAYS,
   MASTERY_LABEL,
@@ -498,7 +499,10 @@ interface Result {
 }
 
 function Session({ items, onExit }: { items: Item[]; onExit: () => void }) {
+  useFocusMode(true);
   const [queue, setQueue] = useState(items);
+  // Stage before this run, so the result can say whether the line moved up.
+  const [prevBox, setPrevBox] = useState<number | undefined>(undefined);
   const [idx, setIdx] = useState(0);
   const [ply, setPly] = useState(0);
   const [mistakes, setMistakes] = useState(0);
@@ -547,6 +551,7 @@ function Session({ items, onExit }: { items: Item[]; onExit: () => void }) {
   useEffect(() => {
     if (!item || !done || recorded || guided) return;
     const pass = mistakes === 0 && !revealed;
+    setPrevBox(getState().training[trainKey(item.repId, item.line)]?.box);
     recordResult(item.repId, item.line, pass);
     setRecorded(true);
     setResults((r) => [...r, { item, pass, mistakes }]);
@@ -787,7 +792,9 @@ function Session({ items, onExit }: { items: Item[]; onExit: () => void }) {
                     <strong>{pass ? 'Perfect – line complete' : 'Line complete'}</strong>
                     <div className="muted small">
                       {pass
-                        ? `Moved up to stage ${p?.box ?? 1}. Next review ${relDue(p)}.`
+                        ? (p?.box ?? 1) > (prevBox ?? 0)
+                          ? `Moved up to stage ${p?.box ?? 1}. Next review ${relDue(p)}.`
+                          : `It wasn’t due yet, so it stays at stage ${p?.box ?? 0}. Next review ${relDue(p)}.`
                         : `${mistakes ? `${mistakes} mistake${mistakes > 1 ? 's' : ''}` : 'Answer revealed'} – it goes back to stage 0${
                             requeued.current.has(item.repId + '|' + item.line.join(' ')) && idx < queue.length - 1 ? ' and you’ll see it again in this session' : ''
                           }.`}

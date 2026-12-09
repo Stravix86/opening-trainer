@@ -599,6 +599,34 @@ function Builder({ rep }: { rep: Repertoire }) {
     setPly(p.length);
   };
 
+  // Where to add & save moves – right under the board on phones, at the top of the panel on wide screens.
+  const saveUi = (where: string) =>
+    drafts > 0 ? (
+            <div className={`draft-bar save-bar ${where}`} role="status">
+              <div className="sb-text">
+                <strong>
+                  {drafts} new move{drafts > 1 ? 's' : ''} – not saved yet
+                </strong>
+                <span className="mono small clamp-1">{formatLine(path.slice(stored), stored)}</span>
+              </div>
+              <div className="btn-row">
+                <Button size="sm" variant="ghost" onClick={discard}>
+                  Discard
+                </Button>
+                <Button size="sm" variant="primary" icon="check" onClick={save}>
+                  Save line
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <p className={`edit-hint ${where}`}>
+              <Icon name="edit" size={15} />
+              <span>
+                <strong>To add moves:</strong> play them on the board – yours and your opponent’s – then press <strong>Save line</strong>.
+              </span>
+            </p>
+          );
+
   const subtreeSize = currentNode ? countMoves(currentNode) : 0;
   const empty = rep.root.children.length === 0;
 
@@ -679,27 +707,29 @@ function Builder({ rep }: { rep: Repertoire }) {
         <div className="board-col">
           <Board fen={fen} orientation={orientation} movable="both" onMove={onMove} lastMove={lastMoveSquares(shown)} />
           <div className="board-controls">
-            <button className="icon-btn" onClick={() => go(0)} aria-label="Go to start">
-              <Icon name="first" />
-            </button>
-            <button className="icon-btn" onClick={() => go(ply - 1)} aria-label="Previous move">
+            <button className="icon-btn step-btn" onClick={() => go(ply - 1)} aria-label="Previous move">
               <Icon name="left" />
             </button>
-            <button className="icon-btn" onClick={() => go(ply + 1)} aria-label="Next move">
+            <button className="icon-btn step-btn" onClick={() => go(ply + 1)} aria-label="Next move">
               <Icon name="right" />
+            </button>
+            <span className="grow" />
+            <button className="icon-btn" onClick={() => go(0)} aria-label="Go to start">
+              <Icon name="first" />
             </button>
             <button className="icon-btn" onClick={() => go(path.length)} aria-label="Go to last move">
               <Icon name="last" />
             </button>
-            <span className="grow" />
             <button className="icon-btn" onClick={() => setOrientation((o) => (o === 'w' ? 'b' : 'w'))} aria-label="Flip board" title="Flip board (F)">
               <Icon name="flip" />
             </button>
           </div>
+          {saveUi('where-board')}
         </div>
 
         <div className="side-col">
           <div className="card tight rep-panel">
+            {saveUi('where-panel')}
             <div className="position-name">
               <div>
                 <div className="kicker">{yourTurn ? 'Your move' : `${sideName(toMove)} to move`}</div>
@@ -713,24 +743,6 @@ function Builder({ rep }: { rep: Repertoire }) {
               classFor={(i) => (i >= stored ? 'draft' : undefined)}
               emptyText={empty ? 'Empty so far – play your first move on the board.' : 'Play a move on the board, or pick one below.'}
             />
-            {drafts > 0 && (
-              <div className="draft-bar">
-                <div>
-                  <strong>
-                    {drafts} unsaved move{drafts > 1 ? 's' : ''}
-                  </strong>
-                  <div className="muted small">Dashed moves are not in your repertoire yet.</div>
-                </div>
-                <div className="btn-row">
-                  <Button size="sm" variant="ghost" onClick={discard}>
-                    Discard
-                  </Button>
-                  <Button size="sm" variant="primary" icon="check" onClick={save}>
-                    Save line
-                  </Button>
-                </div>
-              </div>
-            )}
 
             <div className="tabs rep-tabs" role="tablist">
               {TABS.map(([k, label]) => (

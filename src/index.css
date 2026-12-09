@@ -5140,3 +5140,276 @@ a,
 .eg-filter-fold > summary::-webkit-details-marker { display: none; }
 .eg-filter-fold > summary:hover { color: var(--accent-text); border-color: var(--accent); }
 .eg-filter-fold[open] > summary { margin-bottom: 10px; }
+/* An open "…" menu must sit above neighbouring buttons and tiles. */
+.rt-actions:has(.menu-pop) { z-index: 70; }
+.menu:has(.menu-pop) { z-index: 70; }
+
+/* ================= Phones: focus mode for lessons & training =================
+   While a lesson or training run is in progress (body.focus) the app bars hide, the board is sized to
+   the *visible* height (dvh follows Safari's moving address bar), and the coach's explanation sits
+   right under the board as a chat bubble – so the move, the note and the button fit on one screen. */
+@media (max-width: 720px) {
+  body.focus .topbar,
+  body.focus .tabbar { display: none !important; }
+  body.focus .page { padding: 8px 10px calc(24px + env(safe-area-inset-bottom)); }
+  body.focus .toasts { bottom: 16px !important; }
+  body.focus .crumbs { margin-bottom: 6px; font-size: 13px; }
+
+  body.focus .lesson-page .board-layout,
+  body.focus .session .board-layout { display: flex; flex-direction: column; gap: 8px; }
+  body.focus .lesson-page .side-col,
+  body.focus .session .side-col { display: contents; }
+  body.focus .lesson-page .board-col,
+  body.focus .session .board-col { order: 1; padding: 0; margin: 0; }
+  body.focus .lesson-page .lesson-card { order: 2; }
+  body.focus .lesson-page .side-col > * { order: 3; }
+  body.focus .lesson-page .lesson-head { order: 4; }
+  body.focus .session .side-col > .card:first-child { order: 3; }
+  body.focus .session .side-col > .card:nth-child(2) { order: 2; }
+
+  /* the board takes what's left after the bubble (~190px) and the slim header */
+  body.focus .board-col .board-wrap,
+  body.focus .board-col > .board,
+  body.focus .board-col .board-controls {
+    width: min(100%, calc(100dvh - 250px)) !important;
+    min-width: 220px;
+  }
+  body.focus .session .board-col .board-wrap,
+  body.focus .session .board-col > .board { width: min(100%, calc(100dvh - 215px)) !important; }
+  body.focus .board-controls { padding: 0; }
+  body.focus .board-controls .icon-btn { height: 30px; }
+
+  /* the explanation as a chat bubble pointing up at the board */
+  body.focus .lesson-page .lesson-card,
+  body.focus .session .side-col > .card:nth-child(2) {
+    position: relative;
+    margin-top: 6px;
+    padding: 10px 12px;
+    border-radius: 16px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface-2);
+    font-size: 14px;
+    box-shadow: none;
+  }
+  body.focus .lesson-page .lesson-card::before,
+  body.focus .session .side-col > .card:nth-child(2)::before {
+    content: '';
+    position: absolute;
+    top: -7px;
+    left: 26px;
+    width: 12px;
+    height: 12px;
+    background: inherit;
+    border-left: 1px solid var(--border-strong);
+    border-top: 1px solid var(--border-strong);
+    transform: rotate(45deg);
+  }
+  body.focus .lesson-card .explain p { margin: 4px 0 0; line-height: 1.45; }
+  body.focus .lesson-card .explain-move { font-size: 13px; }
+  body.focus .lesson-card .prompt,
+  body.focus .session .prompt { margin-top: 8px; padding: 8px 0 0; gap: 8px; font-size: 14px; }
+  body.focus .lesson-card .feedback { margin-top: 8px; padding: 8px 10px; font-size: 13px; }
+  body.focus .lesson-card .kicker { margin-bottom: 4px; font-size: 11px; }
+  body.focus .lesson-card .complete { margin-top: 8px; padding-top: 8px; }
+  body.focus .lesson-card .complete .btn-row { gap: 6px; }
+  body.focus .lesson-card .complete .btn { padding: 7px 10px; font-size: 13px; }
+  body.focus .session .session-top { margin-bottom: 6px; }
+}
+.signin-done {
+  position: fixed; left: 50%; top: 16px; transform: translateX(-50%); z-index: 200; width: min(92vw, 460px);
+  display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 14px;
+  background: var(--surface); border: 1px solid var(--accent); box-shadow: var(--shadow-lg); font-size: 14px;
+}
+.signin-done button { flex: none; padding: 8px 12px; border-radius: 8px; border: 0; background: var(--accent); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+
+/* Board buttons: big back/forward on the left (easy to tap, away from the jump buttons);
+   jump-to-start/end, engine and flip on the right. */
+.board-controls .icon-btn.step-btn { width: 52px; height: 38px; border-radius: 8px; }
+.board-controls .icon-btn.step-btn svg { width: 24px; height: 24px; }
+.board-controls .icon-btn.step-btn + .icon-btn.step-btn { margin-left: 4px; }
+@media (max-width: 900px) {
+  .board-controls .icon-btn.step-btn { width: 58px; height: 40px; }
+  body.focus .board-controls .icon-btn.step-btn { height: 38px; }
+}
+
+/* ================= Endgames browse (redesign) ================= */
+.eg-page { display: flex; flex-direction: column; gap: 16px; }
+.eg-page .page-head { margin-bottom: 0; }
+.eg-next { display: flex; gap: 20px; align-items: center; border-color: var(--accent); background: linear-gradient(135deg, var(--accent-soft), var(--surface) 65%); }
+.eg-next-board { width: 150px; flex: none; }
+.eg-next-board .board-wrap { pointer-events: none; }
+.eg-next-text { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.eg-next-title { font-size: 20px; line-height: 1.25; }
+.eg-next .btn-row { margin-top: 4px; }
+.eg-list-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.eg-list-head .home-h2 { margin: 0; }
+.eg-list-head .eg-filter-fold { margin: 0; }
+.eg-list-head .eg-filter-fold[open] { flex-basis: 100%; order: 2; }
+.eg-stage-list { display: flex; flex-direction: column; gap: 10px; }
+.eg-stage-t { display: inline-flex; align-items: center; gap: 10px; }
+.eg-stage-about { margin: 0 0 10px; }
+.eg-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 8px; }
+.eg-rows .eg-card { flex-direction: row; align-items: center; content-visibility: visible; contain-intrinsic-size: none; }
+.eg-rows .eg-card-board { width: 76px; flex: none; padding: 8px 0 8px 8px; }
+.eg-rows .eg-card-body { padding: 10px 12px; gap: 3px; }
+.eg-rows .eg-card-body p { -webkit-line-clamp: 1; }
+.eg-rows .eg-card-title { font-size: 14.5px; }
+.eg-rows .eg-card-foot { padding-top: 2px; }
+@media (max-width: 640px) {
+  .eg-next { gap: 12px; padding: 14px; align-items: flex-start; }
+  .eg-next-board { width: 92px; }
+  .eg-next-title { font-size: 17px; }
+  .eg-next .btn-row .btn { flex: 1; justify-content: center; }
+  .eg-rows { grid-template-columns: 1fr; }
+  .eg-rows .eg-card-board { width: 64px; }
+  .eg-rows .eg-cat { display: none; }
+}
+
+/* Phones: iOS zooms into any text field under 16px when it's focused – and the zoomed page then
+   scrolls sideways. 16px text in fields prevents the zoom; nothing may be wider than the screen. */
+@media (max-width: 900px), (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  select,
+  textarea,
+  .input,
+  .select,
+  .select.sm,
+  .select-sm { font-size: 16px !important; }
+}
+html, body { max-width: 100%; overflow-x: clip; }
+
+/* ================= Library (redesign) ================= */
+.library-page { display: flex; flex-direction: column; gap: 14px; }
+.library-page .page-head { margin-bottom: 0; }
+.lib-filters { margin-bottom: 0; }
+.lib-groups { display: flex; flex-direction: column; gap: 10px; }
+.lib-group-t { display: inline-flex; align-items: center; gap: 10px; }
+.lib-count { margin: 0; }
+.lib-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 8px; }
+.lib-row {
+  display: flex; align-items: center; gap: 12px; padding: 8px 12px 8px 8px; border-radius: var(--radius-sm, 10px);
+  background: var(--surface); border: 1px solid var(--border); color: inherit; text-decoration: none; min-width: 0;
+}
+.fold-body .lib-row { background: var(--surface-2); }
+.lib-row:hover { border-color: var(--accent); text-decoration: none; }
+.lib-row:hover * { text-decoration: none; }
+.lib-row-board { width: 78px; flex: none; }
+.lib-row-board .board-wrap { pointer-events: none; }
+.lib-row-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.lib-row-title { font-weight: 650; font-size: 15px; line-height: 1.25; }
+.lib-row-sum { margin: 0; }
+.lib-row-meta { display: flex; align-items: center; gap: 8px; margin-top: 3px; }
+@media (max-width: 640px) {
+  .lib-rows { grid-template-columns: 1fr; }
+  .lib-row-board { width: 62px; }
+  .lib-row-sum { display: none; }
+  .lib-filters { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+  .lib-filters .search { grid-column: 1 / -1; }
+  .lib-filters .seg button { padding: 6px 10px; }
+}
+.lib-filters .seg button { white-space: nowrap; }
+@media (max-width: 720px) {
+  body.focus .lesson-page .board-layout,
+  body.focus .session .board-layout { align-items: stretch; }
+  body.focus .session .side-col > * { order: 4; }
+  body.focus .session .side-col > .card:first-child { order: 3; }
+  body.focus .session .side-col > .card:nth-child(2) { order: 2; }
+  body.focus .session .board-col { align-items: center; }
+}
+@media (max-width: 720px) {
+  body.focus .board-col .board-controls { width: 100% !important; }
+}
+.board-controls .toggle { white-space: nowrap; min-width: 0; }
+@media (max-width: 380px) {
+  .board-controls .toggle span { font-size: 11px; }
+  .board-controls .icon-btn.step-btn { width: 50px; }
+}
+@media (max-width: 400px) {
+  .board-controls { gap: 0; }
+  .board-controls .icon-btn { width: 36px; }
+  .board-controls .icon-btn.step-btn { width: 48px; }
+  .board-controls .toggle { gap: 4px; }
+}
+
+/* ================= Styles page (redesign) ================= */
+.styles-page { display: flex; flex-direction: column; gap: 16px; }
+.styles-page .page-head { margin-bottom: 0; }
+.style-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.style-tile {
+  --sc: var(--accent);
+  position: relative; display: flex; align-items: center; gap: 12px; padding: 14px; min-width: 0; text-align: left;
+  border-radius: var(--radius); border: 1px solid var(--border); color: inherit; font: inherit; cursor: pointer;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--sc) 16%, var(--surface)), var(--surface) 70%);
+  transition: border-color 0.15s, transform 0.15s, opacity 0.15s, box-shadow 0.15s;
+}
+.style-tile:hover { border-color: var(--sc); transform: translateY(-1px); }
+.style-tile.active { border-color: var(--sc); box-shadow: 0 0 0 2px color-mix(in srgb, var(--sc) 45%, transparent); }
+.style-tile.dim { opacity: 0.6; }
+.style-tile.dim:hover { opacity: 1; }
+.st-icon {
+  --sc: var(--accent);
+  display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; flex: none;
+  background: color-mix(in srgb, var(--sc) 22%, transparent); color: var(--sc);
+}
+.style-tile .st-icon, .style-hero .st-icon { --sc: inherit; }
+.st-icon.big { width: 60px; height: 60px; border-radius: 16px; }
+.st-icon.quiz { background: var(--accent-soft); color: var(--accent-text); }
+.st-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.st-text strong { font-size: 15.5px; }
+.st-blurb { font-size: 12.5px; color: var(--text-2); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.st-count { position: absolute; top: 8px; right: 10px; font-size: 11px; font-weight: 700; color: var(--sc); opacity: 0.9; }
+.quiz-cta { display: flex; align-items: center; gap: 14px; text-decoration: none; color: inherit; }
+.quiz-cta:hover { border-color: var(--accent); text-decoration: none; }
+.style-section { display: flex; flex-direction: column; gap: 12px; }
+.style-hero {
+  display: flex; gap: 18px; align-items: flex-start; padding: 20px; border-radius: var(--radius);
+  border: 1px solid color-mix(in srgb, var(--sc) 50%, var(--border));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--sc) 20%, var(--surface)), var(--surface) 75%);
+}
+.sh-text { min-width: 0; }
+.sh-text h2 { margin: 2px 0 10px; font-size: 22px; }
+.sh-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0; }
+.sh-facts dt { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--sc); margin-bottom: 3px; }
+.sh-facts dd { margin: 0; font-size: 14px; line-height: 1.45; }
+.slot-seg { align-self: flex-start; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.slot-seg button { white-space: nowrap; }
+.seg-n { font-size: 11px; opacity: 0.7; margin-left: 3px; }
+.slot-hint { margin: -4px 0 0; }
+@media (max-width: 900px) {
+  .style-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sh-facts { grid-template-columns: 1fr; gap: 10px; }
+}
+@media (max-width: 640px) {
+  .style-tiles { gap: 8px; }
+  .style-tile { flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px; }
+  .st-icon { width: 38px; height: 38px; border-radius: 10px; }
+  .st-blurb { -webkit-line-clamp: 3; font-size: 12px; }
+  .style-hero { flex-direction: column; gap: 10px; padding: 16px; }
+  .st-icon.big { width: 48px; height: 48px; }
+  .slot-seg { align-self: stretch; }
+  .quiz-cta { flex-wrap: wrap; }
+  .quiz-cta .btn { width: 100%; justify-content: center; }
+}
+@media (max-width: 640px) { .st-count { top: 12px; right: 12px; } }
+.style-section { scroll-margin-top: 60px; }
+
+/* ================= Repertoire editor: obvious add & save ================= */
+.edit-hint { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0 0; padding: 8px 10px; border-radius: 9px; background: var(--surface-2); color: var(--text-2); font-size: 13px; line-height: 1.4; }
+.edit-hint svg { flex: none; margin-top: 1px; color: var(--accent-text); }
+.save-bar { margin-top: 8px; border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); box-shadow: var(--shadow); animation: pop 0.16s ease-out; }
+.sb-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+@media (max-width: 720px) {
+  /* stays on screen above the bottom tabs while you scroll */
+  .save-bar {
+    position: fixed; left: 10px; right: 10px; bottom: calc(62px + env(safe-area-inset-bottom)); z-index: 65; margin: 0;
+    flex-wrap: nowrap; padding: 10px 12px;
+  }
+  .save-bar .btn-row { flex-wrap: nowrap; flex: none; }
+  .rep-page:has(.save-bar) { padding-bottom: 170px; }
+}
+.where-board { display: none; }
+.rep-panel > .where-panel { margin: 0 0 12px; }
+@media (max-width: 900px) {
+  .where-board { display: flex; }
+  .where-panel { display: none !important; }
+}

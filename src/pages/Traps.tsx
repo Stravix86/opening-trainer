@@ -181,19 +181,19 @@ function TrapPlayer({ trap }: { trap: Trap }) {
             highlights={flash}
           />
           <div className="board-controls">
-            <button className="icon-btn" onClick={() => mode === 'watch' && setPly(0)} disabled={interactive} aria-label="Start">
-              <Icon name="first" />
-            </button>
-            <button className="icon-btn" onClick={() => step(-1)} disabled={interactive} aria-label="Previous">
+            <button className="icon-btn step-btn" onClick={() => step(-1)} disabled={interactive} aria-label="Previous">
               <Icon name="left" />
             </button>
-            <button className="icon-btn" onClick={() => step(1)} disabled={interactive} aria-label="Next">
+            <button className="icon-btn step-btn" onClick={() => step(1)} disabled={interactive} aria-label="Next">
               <Icon name="right" />
+            </button>
+            <span className="grow" />
+            <button className="icon-btn" onClick={() => mode === 'watch' && setPly(0)} disabled={interactive} aria-label="Start">
+              <Icon name="first" />
             </button>
             <button className="icon-btn" onClick={() => mode === 'watch' && setPly(N)} disabled={interactive} aria-label="End">
               <Icon name="last" />
             </button>
-            <span className="grow" />
             <button className="icon-btn" onClick={() => setOrientation((o) => (o === 'w' ? 'b' : 'w'))} aria-label="Flip board">
               <Icon name="flip" />
             </button>

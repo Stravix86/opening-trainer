@@ -3,7 +3,7 @@ import type { DrawShape } from '@lichess-org/chessground/draw';
 import type { Key } from '@lichess-org/chessground/types';
 import { Chess } from 'chess.js';
 import { Board, parseShapes } from '../components/Board';
-import { Button, EmptyState, Icon, LinkButton, SideBadge, Tag } from '../components/ui';
+import { Button, EmptyState, Icon, LinkButton, Section, SideBadge, Tag } from '../components/ui';
 import { sideName, tryMove, turnOf, type Side } from '../lib/chess';
 import { getSource } from '../data/sources';
 import { markEgSection, recordEgDrill, useStore, type EndgameProgress } from '../lib/store';
@@ -59,110 +59,119 @@ function Browse() {
   const next = TOPICS.find((t) => !topicStatus(t, progress[t.id]).mastered);
   const canPractise = TOPICS.some((t) => topicStatus(t, progress[t.id]).started);
 
+  const filtering = cat !== 'all' || level !== 0 || hideDone;
+  const nextSt = next ? topicStatus(next, progress[next.id]) : undefined;
+  const nextFirst = next ? (next.sections[0] ?? next.drills[0]) : undefined;
+
   return (
     <div className="page eg-page">
-      <div className="page-head">
+      <div className="page-head compact">
         <div>
           <h1>Endgames</h1>
-          <p className="lead">
-            Learn the endings every player needs, one step at a time. Follow the path from 1 to 4, or pick any topic below.
-          </p>
+          <p className="lead">The endings every player needs, one small step at a time.</p>
         </div>
       </div>
 
-      <section className="card eg-path-card">
-        <div className="eg-path-top">
-          <div>
-            <div className="kicker">Your endgame path</div>
-            <div className="eg-path-title">
-              <span className="big-num">{mastered}</span> of {TOPICS.length} topics mastered
-              {started > 0 && <span className="muted small"> · {started} in progress</span>}
-            </div>
-          </div>
-          <div className="btn-row">
-            {next && (
-              <LinkButton variant="primary" icon="play" href={`#/endgames/${next.id}`}>
-                {topicStatus(next, progress[next.id]).started ? 'Continue' : 'Start'}: {next.title}
-              </LinkButton>
-            )}
-            {canPractise && (
-              <LinkButton icon="retry" href="#/endgames/practice">
-                Mixed practice
-              </LinkButton>
-            )}
-          </div>
-        </div>
-        <div className="eg-stages">
-          {([1, 2, 3, 4] as const).map((st) => {
-            const ts = TOPICS.filter((t) => t.stage === st);
-            const m = ts.filter((t) => topicStatus(t, progress[t.id]).mastered).length;
-            return (
-              <div key={st} className="eg-stage" title={STAGE_LABEL[st].about}>
-                <div className="eg-stage-head">
-                  <span className="eg-stage-n">{st}</span>
-                  <span className="clamp-1">{STAGE_LABEL[st].title}</span>
-                </div>
-                <div className="eg-stage-bar">
-                  <i style={{ transform: `scaleX(${ts.length ? m / ts.length : 0})` }} />
-                </div>
-                <span className="xsmall muted">
-                  {m}/{ts.length}
-                </span>
+      <section className="card eg-next">
+        {next && nextFirst ? (
+          <a className="eg-next-board" href={`#/endgames/${next.id}`} aria-hidden tabIndex={-1}>
+            <Board preview fen={nextFirst.fen} orientation={('learner' in nextFirst && nextFirst.learner) || turnOf(nextFirst.fen)} />
+          </a>
+        ) : null}
+        <div className="eg-next-text">
+          <span className="kicker">
+            {mastered} of {TOPICS.length} mastered{started > 0 ? ` · ${started} in progress` : ''}
+          </span>
+          {next ? (
+            <>
+              <strong className="eg-next-title">{next.title}</strong>
+              <span className="muted small clamp-2">{next.summary}</span>
+              <div className="btn-row">
+                <LinkButton variant="primary" icon="play" href={`#/endgames/${next.id}`}>
+                  {nextSt?.started ? 'Continue' : 'Start'}
+                </LinkButton>
+                {canPractise && (
+                  <LinkButton icon="retry" href="#/endgames/practice">
+                    Mixed practice
+                  </LinkButton>
+                )}
               </div>
-            );
-          })}
+            </>
+          ) : (
+            <>
+              <strong className="eg-next-title">Every topic mastered!</strong>
+              <LinkButton icon="retry" href="#/endgames/practice">
+                Keep sharp with mixed practice
+              </LinkButton>
+            </>
+          )}
         </div>
       </section>
 
-      <details className="eg-filter-fold" open={cat !== 'all' || level !== 0 || hideDone}>
-        <summary>
-          <Icon name="sliders" size={15} /> Filter topics
-          {(cat !== 'all' || level !== 0 || hideDone) && <span className="rb-due">on</span>}
-        </summary>
-      <div className="eg-filters">
-        <div className="chips chips-scroll">
-          <button className={`chip ${cat === 'all' ? 'active' : ''}`} onClick={() => setCat('all')}>
-            All topics
-          </button>
-          {(Object.keys(CATEGORY_LABEL) as EgCategory[]).map((c) => (
-            <button key={c} className={`chip ${cat === c ? 'active' : ''}`} onClick={() => setCat(c)}>
-              {CATEGORY_LABEL[c]}
-            </button>
-          ))}
-        </div>
-        <div className="row-gap">
-          <select className="select select-sm" value={level} onChange={(e) => setLevel(+e.target.value as 0 | 1 | 2 | 3)} aria-label="Level">
-            <option value={0}>All levels</option>
-            <option value={1}>Beginner</option>
-            <option value={2}>Intermediate</option>
-            <option value={3}>Advanced</option>
-          </select>
-          <label className="toggle">
-            <input type="checkbox" checked={hideDone} onChange={(e) => setHideDone(e.target.checked)} />
-            <span>Hide mastered</span>
-          </label>
-        </div>
-      </div>
-      </details>
-
-      {list.length === 0 && <p className="muted">No topics match these filters.</p>}
-      {([1, 2, 3, 4] as const).map((st) => {
-        const ts = list.filter((t) => t.stage === st);
-        if (!ts.length) return null;
-        return (
-          <section key={st} className="eg-stage-block">
-            <h2 className="slot-title">
-              Stage {st} · {STAGE_LABEL[st].title}
-            </h2>
-            <p className="small muted eg-stage-about">{STAGE_LABEL[st].about}</p>
-            <div className="eg-grid">
-              {ts.map((t) => (
-                <TopicCard key={t.id} t={t} p={progress[t.id]} />
+      <div className="eg-list-head">
+        <h2 className="home-h2">All topics</h2>
+        <details className="eg-filter-fold" open={filtering}>
+          <summary>
+            <Icon name="sliders" size={15} /> Filter
+            {filtering && <span className="rb-due">on</span>}
+          </summary>
+          <div className="eg-filters">
+            <div className="chips chips-scroll">
+              <button className={`chip ${cat === 'all' ? 'active' : ''}`} onClick={() => setCat('all')}>
+                All topics
+              </button>
+              {(Object.keys(CATEGORY_LABEL) as EgCategory[]).map((c) => (
+                <button key={c} className={`chip ${cat === c ? 'active' : ''}`} onClick={() => setCat(c)}>
+                  {CATEGORY_LABEL[c]}
+                </button>
               ))}
             </div>
-          </section>
-        );
-      })}
+            <div className="row-gap">
+              <select className="select select-sm" value={level} onChange={(e) => setLevel(+e.target.value as 0 | 1 | 2 | 3)} aria-label="Level">
+                <option value={0}>All levels</option>
+                <option value={1}>Beginner</option>
+                <option value={2}>Intermediate</option>
+                <option value={3}>Advanced</option>
+              </select>
+              <label className="toggle">
+                <input type="checkbox" checked={hideDone} onChange={(e) => setHideDone(e.target.checked)} />
+                <span>Hide mastered</span>
+              </label>
+            </div>
+          </div>
+        </details>
+      </div>
+
+      {list.length === 0 && <p className="muted">No topics match these filters.</p>}
+      <div className="eg-stage-list">
+        {([1, 2, 3, 4] as const).map((st) => {
+          const ts = list.filter((t) => t.stage === st);
+          if (!ts.length) return null;
+          const all = TOPICS.filter((t) => t.stage === st);
+          const m = all.filter((t) => topicStatus(t, progress[t.id]).mastered).length;
+          return (
+            <Section
+              key={st + (filtering ? '-f' : '')}
+              id={filtering ? `eg-stage-f${st}` : `eg-stage-${st}`}
+              defaultOpen={filtering || next?.stage === st || (!next && st === 1)}
+              icon={m === all.length ? 'check' : undefined}
+              title={
+                <span className="eg-stage-t">
+                  <span className="eg-stage-n">{st}</span> {STAGE_LABEL[st].title}
+                </span>
+              }
+              summary={`${m}/${all.length} mastered`}
+            >
+              <p className="small muted eg-stage-about">{STAGE_LABEL[st].about}</p>
+              <div className="eg-rows">
+                {ts.map((t) => (
+                  <TopicCard key={t.id} t={t} p={progress[t.id]} />
+                ))}
+              </div>
+            </Section>
+          );
+        })}
+      </div>
       <p className="muted xsmall">
         Positions and move verdicts: Lichess endgame tablebase (exact for up to 7 pieces). Explanations are original summaries of standard endgame
         theory; the few positions with more pieces were checked with Stockfish.
@@ -225,9 +234,12 @@ type ItemRef = { kind: 'section'; s: EgSection } | { kind: 'drill'; d: EgDrill }
 function TopicPage({ topic, item }: { topic: EgTopic; item?: string }) {
   const progress = useStore((s) => s.endgames[topic.id]);
   const items: ItemRef[] = [...topic.sections.map((s) => ({ kind: 'section' as const, s })), ...topic.drills.map((d) => ({ kind: 'drill' as const, d }))];
-  const idOf = (it: ItemRef) => (it.kind === 'section' ? it.s.id : it.d.id);
+  // A lesson and a drill may share a name (e.g. "march"), so the step id includes its kind.
+  const rawId = (it: ItemRef) => (it.kind === 'section' ? it.s.id : it.d.id);
+  const idOf = (it: ItemRef) => `${it.kind}:${rawId(it)}`;
+  const fromUrl = item ? items.find((i) => idOf(i) === item || rawId(i) === item) : undefined;
   const firstOpen = items.find((it) => (it.kind === 'section' ? !progress?.sections.includes(it.s.id) : !progress?.drills[it.d.id]?.clean));
-  const [cur, setCur] = useState<string>(() => (item && items.some((i) => idOf(i) === item) ? item : idOf(firstOpen ?? items[0])));
+  const [cur, setCur] = useState<string>(() => idOf(fromUrl ?? firstOpen ?? items[0]));
   const idx = items.findIndex((i) => idOf(i) === cur);
   const current = items[idx];
   const st = topicStatus(topic, progress);
@@ -278,8 +290,9 @@ function TopicPage({ topic, item }: { topic: EgTopic; item?: string }) {
             <ol className="eg-steps">
               {items.map((it, i) => {
                 const id = idOf(it);
-                const done = it.kind === 'section' ? progress?.sections.includes(id) : progress?.drills[id]?.clean;
-                const partly = it.kind === 'drill' && progress?.drills[id]?.solved && !done;
+                const raw = rawId(it);
+                const done = it.kind === 'section' ? progress?.sections.includes(raw) : progress?.drills[raw]?.clean;
+                const partly = it.kind === 'drill' && progress?.drills[raw]?.solved && !done;
                 return (
                   <li key={id}>
                     <button className={`eg-step ${id === cur ? 'active' : ''} ${done ? 'done' : ''}`} onClick={() => setCur(id)}>

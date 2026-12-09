@@ -15,6 +15,7 @@ import { formatCount, sourceLabel, useExplorerSource, useMastersBranches, useMas
 import { href, navigate, replaceQuery, useRoute } from '../lib/router';
 import { markChapter, useStore, visitChapter } from '../lib/store';
 import { SourceList } from './Sources';
+import { useFocusMode } from '../lib/focus';
 
 const QUIZ_KEY = 'ot.lessonQuiz';
 const DEPTH_KEY = 'ot.depth';
@@ -34,6 +35,8 @@ const writeLs = (k: string, v: string) => {
     /* ignore */
   }
 };
+
+const NO_CHAPTERS: string[] = [];
 
 export type Depth = 'short' | 'medium' | 'long' | 'deep';
 export const DEPTHS: { id: Depth; label: string; hint: string }[] = [
@@ -119,7 +122,7 @@ export function LessonPage({ id }: { id?: string }) {
 type Phase = 'learn' | 'practice';
 
 function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; lesson: Lesson; chapter: LessonChapter; index: number }) {
-  const completed = useStore((s) => s.lessons[opening.id]?.completed ?? []);
+  const completed = useStore((s) => s.lessons[opening.id]?.completed) ?? NO_CHAPTERS;
   const user = opening.side;
   const chapterSkip = chapter.skip ?? 0;
   const authoredSans = useMemo(() => chapter.steps.map((s) => s.san), [chapter]);
@@ -190,6 +193,7 @@ function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; 
 
   const [phase, setPhase] = useState<Phase>('learn');
   const [started, setStarted] = useState(false);
+  useFocusMode(started);
   const [ply, setPly] = useState(0);
   const [reached, setReached] = useState(0);
   const [quiz, setQuiz] = useState(() => readLs(QUIZ_KEY, '0') === '1');
@@ -206,7 +210,11 @@ function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; 
   const [misses, setMisses] = useState<Record<string, number>>({});
   const [engineOn, setEngineOn] = useState(() => readLs(ENGINE_KEY, '0') === '1');
 
-  useEffect(() => visitChapter(opening.id, chapter.id), [opening.id, chapter.id]);
+  // Only count a chapter as "where you left off" once you actually start it – just looking at a
+  // lesson page shouldn't put it in "Your lessons" or the home page's Continue card.
+  useEffect(() => {
+    if (started) visitChapter(opening.id, chapter.id);
+  }, [started, opening.id, chapter.id]);
 
   // If the line got shorter (depth change), pull the position back inside it.
   useEffect(() => {
@@ -746,19 +754,19 @@ function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; 
         <div className="board-col">
           <Board fen={fen} orientation={orientation} movable={movable} onMove={onMove} lastMove={lastMove} shapes={shapes} highlights={flash} />
           <div className="board-controls">
-            <button className="icon-btn" onClick={() => goto(0)} aria-label="Go to start" disabled={!!explore || practicing}>
-              <Icon name="first" />
-            </button>
-            <button className="icon-btn" onClick={prev} aria-label="Previous move" disabled={practicing && !explore && !practiceDone}>
+            <button className="icon-btn step-btn" onClick={prev} aria-label="Previous move" disabled={practicing && !explore && !practiceDone}>
               <Icon name="left" />
             </button>
-            <button className="icon-btn" onClick={next} aria-label="Next move" disabled={!!explore || (atFrontier && (finished || practicing))}>
+            <button className="icon-btn step-btn" onClick={next} aria-label="Next move" disabled={!!explore || (atFrontier && (finished || practicing))}>
               <Icon name="right" />
+            </button>
+            <span className="grow" />
+            <button className="icon-btn" onClick={() => goto(0)} aria-label="Go to start" disabled={!!explore || practicing}>
+              <Icon name="first" />
             </button>
             <button className="icon-btn" onClick={() => goto(reached)} aria-label="Go to latest move" disabled={!!explore}>
               <Icon name="last" />
             </button>
-            <span className="grow" />
             <label className={`toggle ${engineAllowed ? '' : 'disabled'}`} title={engineAllowed ? 'Show Stockfish’s best lines' : 'Engine lines unlock once you finish the line or start exploring'}>
               <input type="checkbox" checked={engineOn && engineAllowed} onChange={toggleEngine} disabled={!engineAllowed} />
               <span>Engine lines</span>

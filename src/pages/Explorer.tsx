@@ -21,9 +21,10 @@ export function ExplorerPage() {
   const [adding, setAdding] = useState(false);
   const [explainHidden, setExplainHidden] = useState(() => {
     try {
-      return localStorage.getItem(EXPLAIN_KEY) === '1';
+      // Folded unless the learner opened it – the board matters more, especially on a phone.
+      return localStorage.getItem(EXPLAIN_KEY) !== '0';
     } catch {
-      return false;
+      return true;
     }
   });
 
@@ -114,19 +115,19 @@ export function ExplorerPage() {
         <div className="board-col">
           <Board fen={fen} orientation={orientation} movable="both" onMove={onMove} lastMove={lastMoveSquares(shown)} />
           <div className="board-controls">
-            <button className="icon-btn" onClick={() => go(0)} aria-label="Go to start">
-              <Icon name="first" />
-            </button>
-            <button className="icon-btn" onClick={() => go(ply - 1)} aria-label="Previous move">
+            <button className="icon-btn step-btn" onClick={() => go(ply - 1)} aria-label="Previous move">
               <Icon name="left" />
             </button>
-            <button className="icon-btn" onClick={() => go(ply + 1)} aria-label="Next move">
+            <button className="icon-btn step-btn" onClick={() => go(ply + 1)} aria-label="Next move">
               <Icon name="right" />
+            </button>
+            <span className="grow" />
+            <button className="icon-btn" onClick={() => go(0)} aria-label="Go to start">
+              <Icon name="first" />
             </button>
             <button className="icon-btn" onClick={() => go(line.length)} aria-label="Go to last move">
               <Icon name="last" />
             </button>
-            <span className="grow" />
             <button className="icon-btn" onClick={() => setOrientation((o) => (o === 'w' ? 'b' : 'w'))} aria-label="Flip board" title="Flip board (F)">
               <Icon name="flip" />
             </button>

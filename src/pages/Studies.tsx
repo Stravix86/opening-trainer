@@ -548,19 +548,18 @@ function StudyViewer({ study, chIdx }: { study: Study; chIdx: number }) {
         <div className="board-col">
           <Board fen={fen} orientation={orientation} movable="both" onMove={onMove} lastMove={lastMove} shapes={shapes} />
           <div className="board-controls">
-            <button className="icon-btn" onClick={first} aria-label="Start">
-              <Icon name="first" />
-            </button>
-            <button className="icon-btn" onClick={prev} aria-label="Previous move">
+            <button className="icon-btn step-btn" onClick={prev} aria-label="Previous move">
               <Icon name="left" />
             </button>
-            <button className="icon-btn" onClick={next} aria-label="Next move">
+            <button className="icon-btn step-btn" onClick={next} aria-label="Next move">
               <Icon name="right" />
+            </button>
+            <span className="grow" />            <button className="icon-btn" onClick={first} aria-label="Start">
+              <Icon name="first" />
             </button>
             <button className="icon-btn" onClick={last} aria-label="End of line">
               <Icon name="last" />
             </button>
-            <span className="grow" />
             <label className="toggle">
               <input type="checkbox" checked={engine} onChange={() => setEngine(!engine)} />
               <span>Engine lines</span>

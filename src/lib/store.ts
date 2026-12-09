@@ -293,10 +293,13 @@ export function recordResult(repId: string, line: string[], pass: boolean) {
   const k = trainKey(repId, line);
   const p = state.training[k];
   const now = Date.now();
-  const box = pass ? Math.min(5, (p?.box ?? 0) + 1) : 0;
+  // Extra practice before a line is due shouldn't skip it ahead: playing it three times in an
+  // afternoon is not the same as remembering it after a week. Early passes keep the schedule.
+  const early = pass && !!p && p.due > now;
+  const box = early ? p!.box : pass ? Math.min(5, (p?.box ?? 0) + 1) : 0;
   const next: LineProgress = {
     box,
-    due: pass ? now + INTERVALS[box] : now,
+    due: early ? p!.due : pass ? now + INTERVALS[box] : now,
     attempts: (p?.attempts ?? 0) + 1,
     passes: (p?.passes ?? 0) + (pass ? 1 : 0),
     streak: pass ? (p?.streak ?? 0) + 1 : 0,
