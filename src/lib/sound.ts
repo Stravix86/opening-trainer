@@ -1,19 +1,23 @@
 /**
- * Synthesised sounds (Web Audio): no audio files to download or license.
- * Board sounds are short wooden knocks; feedback sounds are soft bells.
+ * Sounds. Board sounds are recordings of wood on wood (Kenney "Impact Sounds", CC0),
+ * with a few takes of each so repeated moves don't sound mechanical. Feedback sounds
+ * are kept deliberately plain: one soft tone, never a tune.
  */
 import { getSettings } from './settings';
 
 export type BoardSound = 'move' | 'capture' | 'castle' | 'check' | 'promote';
-export type FeedbackSound = 'correct' | 'wrong' | 'complete' | 'solved' | 'failed' | 'hint' | 'rating-up' | 'streak';
+export type FeedbackSound = 'correct' | 'wrong' | 'complete' | 'solved' | 'failed';
 export type Sound = BoardSound | FeedbackSound;
 
 const BOARD = new Set<Sound>(['move', 'capture', 'castle', 'check', 'promote']);
+const SAMPLES = { move: 5, capture: 5, check: 4, miss: 3 } as const;
+type SampleSet = keyof typeof SAMPLES;
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
-let verb: ConvolverNode | null = null;
-let noise: AudioBuffer | null = null;
+let room: ConvolverNode | null = null;
+const buffers: Partial<Record<SampleSet, AudioBuffer[]>> = {};
+let samplesLoaded = false;
 
 function audio(): AudioContext | null {
   if (ctx) return ctx;
@@ -25,33 +29,83 @@ function audio(): AudioContext | null {
     return null;
   }
   master = ctx.createGain();
-  // A gentle limiter so overlapping sounds never clip.
   const comp = ctx.createDynamicsCompressor();
-  comp.threshold.value = -10;
-  comp.ratio.value = 6;
+  comp.threshold.value = -8;
+  comp.ratio.value = 4;
   master.connect(comp).connect(ctx.destination);
 
-  // Short, airy room for the bells.
-  verb = ctx.createConvolver();
-  const len = Math.floor(ctx.sampleRate * 1.1);
+  // A small, dark room – just enough air around the tones.
+  room = ctx.createConvolver();
+  const len = Math.floor(ctx.sampleRate * 0.6);
   const ir = ctx.createBuffer(2, len, ctx.sampleRate);
   for (let c = 0; c < 2; c++) {
     const d = ir.getChannelData(c);
-    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2);
+    let lp = 0;
+    for (let i = 0; i < len; i++) {
+      lp = lp * 0.7 + (Math.random() * 2 - 1) * 0.3;
+      d[i] = lp * Math.pow(1 - i / len, 4);
+    }
   }
-  verb.buffer = ir;
+  room.buffer = ir;
   const wet = ctx.createGain();
-  wet.gain.value = 0.22;
-  verb.connect(wet).connect(master);
+  wet.gain.value = 0.18;
+  room.connect(wet).connect(master);
 
-  noise = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.25), ctx.sampleRate);
-  const n = noise.getChannelData(0);
-  for (let i = 0; i < n.length; i++) n[i] = Math.random() * 2 - 1;
+  void loadSamples(ctx);
   return ctx;
 }
 
-// Browsers only allow audio after a tap or key press: wake it up on the first one.
+/** The recordings' bytes, fetched quietly once the page is idle so the first move isn't late. */
+let raw: Promise<Partial<Record<SampleSet, ArrayBuffer[]>>> | null = null;
+function fetchSamples() {
+  if (raw) return raw;
+  const base = import.meta.env.BASE_URL;
+  raw = (async () => {
+    const out: Partial<Record<SampleSet, ArrayBuffer[]>> = {};
+    await Promise.all(
+      (Object.keys(SAMPLES) as SampleSet[]).map(async (set) => {
+        const list: ArrayBuffer[] = [];
+        for (let i = 0; i < SAMPLES[set]; i++) {
+          try {
+            const r = await fetch(`${base}sounds/${set}${i}.wav`);
+            if (r.ok) list.push(await r.arrayBuffer());
+          } catch {
+            /* a missing take is fine */
+          }
+        }
+        out[set] = list;
+      }),
+    );
+    return out;
+  })();
+  return raw;
+}
+
+async function loadSamples(c: AudioContext) {
+  const bytes = await fetchSamples();
+  await Promise.all(
+    (Object.keys(SAMPLES) as SampleSet[]).map(async (set) => {
+      const out: AudioBuffer[] = [];
+      for (const b of bytes[set] ?? []) {
+        try {
+          out.push(await c.decodeAudioData(b.slice(0)));
+        } catch {
+          /* undecodable take: skip it */
+        }
+      }
+      buffers[set] = out;
+    }),
+  );
+  samplesLoaded = true;
+}
+
+// Browsers only allow audio after a tap or key press: wake it up (and load the samples) on the first one.
 if (typeof window !== 'undefined') {
+  const early = () => {
+    if (getSettings().sound) void fetchSamples();
+  };
+  if ('requestIdleCallback' in window) window.requestIdleCallback(early, { timeout: 4000 });
+  else setTimeout(early, 1500);
   const unlock = () => {
     const c = audio();
     if (c && c.state === 'suspended') void c.resume();
@@ -66,49 +120,36 @@ if (typeof window !== 'undefined') {
 
 /* ---------- building blocks ---------- */
 
-function env(g: GainNode, t: number, peak: number, attack: number, decay: number) {
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(peak, t + attack);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
-}
+const lastTake: Partial<Record<SampleSet, number>> = {};
 
-/** A wooden knock: a filtered noise click plus a falling low "body". */
-function knock(t: number, { pitch = 1, gain = 1, tone = 1700 } = {}) {
-  const c = ctx!;
-  const src = c.createBufferSource();
-  src.buffer = noise;
-  const bp = c.createBiquadFilter();
-  bp.type = 'bandpass';
-  bp.frequency.value = tone * pitch;
-  bp.Q.value = 1.4;
-  const ng = c.createGain();
-  env(ng, t, 0.55 * gain, 0.001, 0.045);
-  src.connect(bp).connect(ng).connect(master!);
+/** One take from a set (never the same take twice in a row), very slightly varied like a real hand. */
+function sample(set: SampleSet, t: number, gain = 1) {
+  const list = buffers[set];
+  if (!list?.length) return;
+  let i = Math.floor(Math.random() * list.length);
+  if (list.length > 1 && i === lastTake[set]) i = (i + 1) % list.length;
+  lastTake[set] = i;
+  const src = ctx!.createBufferSource();
+  src.buffer = list[i];
+  src.playbackRate.value = 0.97 + Math.random() * 0.06;
+  const g = ctx!.createGain();
+  g.gain.value = gain * (0.88 + Math.random() * 0.12);
+  src.connect(g).connect(master!);
   src.start(t);
-  src.stop(t + 0.08);
-
-  const o = c.createOscillator();
-  o.type = 'sine';
-  o.frequency.setValueAtTime(230 * pitch, t);
-  o.frequency.exponentialRampToValueAtTime(120 * pitch, t + 0.07);
-  const og = c.createGain();
-  env(og, t, 0.5 * gain, 0.002, 0.085);
-  o.connect(og).connect(master!);
-  o.start(t);
-  o.stop(t + 0.12);
 }
 
-/** A soft bell: a sine with a quiet inharmonic partial, sent to the room. */
-function bell(t: number, freq: number, { gain = 0.22, decay = 0.6, bright = 0.18 } = {}) {
+/** A single soft tone: a sine with a faint octave, quick to fade. */
+function tone(t: number, freq: number, { gain = 0.06, decay = 0.5, octave = 0.12, wet = true } = {}) {
   const c = ctx!;
   const g = c.createGain();
-  env(g, t, gain, 0.006, decay);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(gain, t + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.008 + decay);
   g.connect(master!);
-  g.connect(verb!);
+  if (wet) g.connect(room!);
   for (const [mult, amp] of [
     [1, 1],
-    [2, 0.25],
-    [2.76, bright],
+    [2, octave],
   ] as const) {
     const o = c.createOscillator();
     o.type = 'sine';
@@ -121,70 +162,33 @@ function bell(t: number, freq: number, { gain = 0.22, decay = 0.6, bright = 0.18
   }
 }
 
-/** A soft, rounded low tone for "not quite". */
-function thud(t: number, from: number, to: number, { gain = 0.3, dur = 0.2 } = {}) {
-  const c = ctx!;
-  const o = c.createOscillator();
-  o.type = 'triangle';
-  o.frequency.setValueAtTime(from, t);
-  o.frequency.exponentialRampToValueAtTime(to, t + dur);
-  const lp = c.createBiquadFilter();
-  lp.type = 'lowpass';
-  lp.frequency.value = 900;
-  const g = c.createGain();
-  env(g, t, gain, 0.01, dur);
-  o.connect(lp).connect(g).connect(master!);
-  o.start(t);
-  o.stop(t + dur + 0.05);
-}
-
-const NOTE = (n: number) => 440 * Math.pow(2, (n - 69) / 12); // MIDI note → Hz
-
 /* ---------- the sounds ---------- */
 
 const RECIPES: Record<Sound, (t: number) => void> = {
-  move: (t) => knock(t),
-  capture: (t) => {
-    knock(t, { gain: 1.15, tone: 2300, pitch: 0.92 });
-    knock(t + 0.035, { gain: 0.55, tone: 3000, pitch: 1.25 });
-  },
+  move: (t) => sample('move', t),
+  capture: (t) => sample('capture', t),
+  // King, then rook.
   castle: (t) => {
-    knock(t, { pitch: 1.05 });
-    knock(t + 0.1, { pitch: 0.95, gain: 0.9 });
+    sample('move', t);
+    sample('move', t + 0.11, 0.85);
   },
-  check: (t) => {
-    knock(t, { gain: 1.05 });
-    bell(t + 0.03, NOTE(88), { gain: 0.08, decay: 0.35, bright: 0.3 });
-  },
-  promote: (t) => {
-    knock(t);
-    [79, 83, 86, 91].forEach((n, i) => bell(t + 0.05 + i * 0.055, NOTE(n), { gain: 0.09, decay: 0.35 }));
-  },
-  correct: (t) => {
-    bell(t + 0.04, NOTE(84), { gain: 0.11, decay: 0.45 });
-    bell(t + 0.11, NOTE(91), { gain: 0.09, decay: 0.6 });
-  },
-  wrong: (t) => thud(t, 200, 150, { gain: 0.28, dur: 0.22 }),
-  hint: (t) => bell(t, NOTE(81), { gain: 0.08, decay: 0.3, bright: 0.05 }),
+  check: (t) => sample('check', t),
+  promote: (t) => sample('capture', t, 0.9),
+  // A quiet, short tick of a tone – confirmation, not celebration.
+  correct: (t) => tone(t + 0.05, 1318.5, { gain: 0.07, decay: 0.16, octave: 0.05, wet: false }),
+  // A muffled knock, like a piece put back down.
+  wrong: (t) => sample('miss', t),
+  // One calm two-note chord, like a notification.
   solved: (t) => {
-    [72, 76, 79, 84].forEach((n, i) => bell(t + 0.08 + i * 0.075, NOTE(n), { gain: 0.14, decay: i === 3 ? 1.1 : 0.5 }));
+    tone(t + 0.06, 659.3, { gain: 0.09, decay: 0.9 });
+    tone(t + 0.06, 987.8, { gain: 0.05, decay: 0.8 });
   },
   complete: (t) => {
-    [72, 76, 79, 84, 88].forEach((n, i) => bell(t + 0.08 + i * 0.085, NOTE(n), { gain: 0.14, decay: i === 4 ? 1.4 : 0.55 }));
-    bell(t + 0.08 + 4 * 0.085, NOTE(79), { gain: 0.08, decay: 1.4 });
+    tone(t + 0.06, 523.3, { gain: 0.08, decay: 1.2 });
+    tone(t + 0.06, 784.0, { gain: 0.055, decay: 1.1 });
+    tone(t + 0.06, 1046.5, { gain: 0.03, decay: 1.0 });
   },
-  failed: (t) => {
-    bell(t + 0.05, NOTE(67), { gain: 0.12, decay: 0.45, bright: 0.05 });
-    bell(t + 0.22, NOTE(63), { gain: 0.11, decay: 0.7, bright: 0.05 });
-  },
-  'rating-up': (t) => {
-    bell(t, NOTE(84), { gain: 0.08, decay: 0.3 });
-    bell(t + 0.07, NOTE(88), { gain: 0.08, decay: 0.3 });
-    bell(t + 0.14, NOTE(91), { gain: 0.1, decay: 0.7 });
-  },
-  streak: (t) => {
-    [84, 88, 91, 96].forEach((n, i) => bell(t + i * 0.05, NOTE(n), { gain: 0.07, decay: 0.4, bright: 0.25 }));
-  },
+  failed: (t) => tone(t + 0.05, 233.1, { gain: 0.1, decay: 0.45, octave: 0.2 }),
 };
 
 let lastBoard = -1;
@@ -199,19 +203,24 @@ export function playSound(s: Sound, opts: { force?: boolean } = {}) {
   if (typeof window === 'undefined') return;
   const c = audio();
   if (!c || !master) return;
-  // The engine is still waking up: play as soon as its clock is ticking, rather than into silence.
-  if (c.state !== 'running' || c.currentTime === 0) {
+  // The engine is still waking up (or the recordings are still loading): play as soon as it's ready.
+  const ready = () => c.state === 'running' && c.currentTime > 0 && (!needsSamples(s) || samplesLoaded);
+  if (!ready()) {
     if (c.state !== 'running') void c.resume();
     const t0 = performance.now();
+    // A knock that arrives late feels wrong, so board sounds give up quickly; tones can wait a little.
+    const patience = needsSamples(s) ? 250 : 1000;
     const wait = () => {
-      if (c.state === 'running' && c.currentTime > 0) render(c, s, st.volume);
-      else if (performance.now() - t0 < 1500) setTimeout(wait, 15);
+      if (ready()) render(c, s, st.volume);
+      else if (performance.now() - t0 < patience) setTimeout(wait, 15);
     };
     wait();
     return;
   }
   render(c, s, st.volume);
 }
+
+const needsSamples = (s: Sound) => BOARD.has(s) || s === 'wrong';
 
 function render(c: AudioContext, s: Sound, volume: number) {
   const now = c.currentTime;
@@ -222,7 +231,7 @@ function render(c: AudioContext, s: Sound, volume: number) {
   }
   master!.gain.setValueAtTime(Math.max(0.0001, volume) * 0.9, now);
   try {
-    RECIPES[s](now + 0.005);
+    RECIPES[s](now + 0.003);
   } catch {
     /* audio is a nice-to-have */
   }

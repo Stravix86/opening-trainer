@@ -567,7 +567,7 @@ function Session({ items, onExit }: { items: Item[]; onExit: () => void }) {
   // Sounds: a chime for each finished line, a bigger one for the whole session.
   useEffect(() => {
     if (!item || !done || guided) return;
-    playSound(mistakes === 0 && !revealed ? 'solved' : 'complete');
+    if (mistakes === 0 && !revealed) playSound('solved');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [done]);
   useEffect(() => {

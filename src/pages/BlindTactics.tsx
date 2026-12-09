@@ -68,7 +68,6 @@ export function BlindTacticsPage() {
       } catch {
         /* ignore */
       }
-      if (ok && streak > 1 && streak % 5 === 0) setTimeout(() => playSound('streak'), 700);
       return n;
     });
   };
@@ -153,7 +152,8 @@ function BlindPlayer({ puzzle, depth, header, onDone, onNext }: { puzzle: Puzzle
     setView(N);
     setPeek(false);
     setSel(null);
-    playSound(ok ? 'solved' : extra.revealed ? 'failed' : 'complete');
+    if (ok) playSound('solved');
+    else if (extra.revealed) playSound('failed');
     onDone(ok);
   };
 

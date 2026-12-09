@@ -1,13 +1,45 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Board } from '../components/Board';
 import { Button, Icon } from '../components/ui';
-import { fenAfter } from '../lib/chess';
+import { fenAfter, tryMove } from '../lib/chess';
 import { setEvalBar, useEvalSetting } from '../lib/engine';
 import { connectLichess, disconnectLichess, useLichessAuth } from '../lib/lichessAuth';
 import { playSound } from '../lib/sound';
 import { BOARD_THEMES, PIECE_SETS, resetSettings, setSettings, useSettings, type Settings } from '../lib/settings';
 
 const PREVIEW = 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6'.split(' ');
+
+/** A small board to try the look and the sounds on; moves are played for both sides. */
+function PreviewBoard() {
+  const [pos, setPos] = useState({ fen: fenAfter(PREVIEW), last: ['g8', 'f6'] as [string, string], moves: 0 });
+  return (
+    <>
+      <Board
+        fen={pos.fen}
+        orientation="w"
+        movable="both"
+        lastMove={pos.last}
+        evalBar={false}
+        onMove={(from, to) => {
+          const r = tryMove(pos.fen, from, to);
+          if (!r) return false;
+          setPos({ fen: r.fen, last: [from, to], moves: pos.moves + 1 });
+        }}
+      />
+      <p className="muted xsmall">
+        Play a few moves here to see and hear the changes.
+        {pos.moves > 0 && (
+          <>
+            {' '}
+            <button className="linkish xsmall" onClick={() => setPos({ fen: fenAfter(PREVIEW), last: ['g8', 'f6'], moves: 0 })}>
+              Reset
+            </button>
+          </>
+        )}
+      </p>
+    </>
+  );
+}
 
 function Row({ title, text, children }: { title: string; text?: ReactNode; children: ReactNode }) {
   return (
@@ -119,8 +151,7 @@ export function SettingsPage() {
         </h2>
         <div className="set-board-grid">
           <div className="set-preview">
-            <Board fen={fenAfter(PREVIEW)} orientation="w" movable="both" lastMove={['g8', 'f6']} evalBar={false} />
-            <p className="muted xsmall">Try a move here to see the changes.</p>
+            <PreviewBoard />
           </div>
           <div>
             <div className="set-label">Board colours</div>
@@ -228,7 +259,7 @@ export function SettingsPage() {
             onKeyUp={() => playSound('move')}
           />
         </Row>
-        <Row title="Board sounds" text="A wooden knock for moves, a sharper one for captures, a ring for check.">
+        <Row title="Board sounds" text="Recorded wood-on-wood: a light knock for moves, a fuller one for captures, a deeper one for check.">
           <div className="set-ctl-pair">
             <button className="linkish small" disabled={!s.sound} onClick={() => ['move', 'capture', 'check'].forEach((x, i) => setTimeout(() => playSound(x as 'move', { force: true }), i * 380))}>
               Play
@@ -236,7 +267,7 @@ export function SettingsPage() {
             <Switch label="Board sounds" on={s.boardSounds} disabled={!s.sound} onChange={(v) => set({ boardSounds: v })} />
           </div>
         </Row>
-        <Row title="Right, wrong and finish sounds" text="Chimes for correct moves, solved puzzles and finished lessons; a soft thud for a miss.">
+        <Row title="Right, wrong and finish sounds" text="A quiet tone for correct moves and finished puzzles or lessons; a muffled knock for a miss.">
           <div className="set-ctl-pair">
             <button className="linkish small" disabled={!s.sound} onClick={() => ['correct', 'wrong', 'solved'].forEach((x, i) => setTimeout(() => playSound(x as 'move', { force: true }), i * 520))}>
               Play
@@ -298,7 +329,7 @@ export function SettingsPage() {
         </a>
       </div>
       <p className="muted xsmall set-credits">
-        Piece sets: {PIECE_SETS.map((p) => `${p.label} by ${p.credit} (${p.license})`).join(' · ')}. All from the Lichess project.
+        Piece sets: {PIECE_SETS.map((p) => `${p.label} by ${p.credit} (${p.license})`).join(' · ')}. All from the Lichess project. Board sounds: Kenney (CC0).
       </p>
     </div>
   );
