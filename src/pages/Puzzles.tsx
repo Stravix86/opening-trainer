@@ -35,6 +35,95 @@ const readDiff = (): Difficulty => {
   const v = localStorage.getItem(DIFF_KEY) as Difficulty | null;
   return v && v in DIFFICULTY ? v : 'normal';
 };
+const RATED_KEY = 'ot.pz.rated';
+const LEVEL_KEY = 'ot.pz.level';
+const readRated = () => localStorage.getItem(RATED_KEY) !== '0';
+const readLevel = () => Number(localStorage.getItem(LEVEL_KEY)) || 0;
+/** Casual puzzle levels; 0 = around my rating. */
+const LEVELS = [0, 1000, 1400, 1800, 2200, 2600];
+
+/** Rated/casual, difficulty and casual level – shared by the puzzle home and the solver. */
+function usePzPrefs() {
+  const [rated, setR] = useState(readRated);
+  const [diff, setD] = useState<Difficulty>(readDiff);
+  const [level, setL] = useState(readLevel);
+  return {
+    rated,
+    diff,
+    level,
+    setRated: (v: boolean) => {
+      setR(v);
+      localStorage.setItem(RATED_KEY, v ? '1' : '0');
+    },
+    setDiff: (d: Difficulty) => {
+      setD(d);
+      localStorage.setItem(DIFF_KEY, d);
+    },
+    setLevel: (n: number) => {
+      setL(n);
+      localStorage.setItem(LEVEL_KEY, String(n));
+    },
+  };
+}
+
+/** The rating puzzles are picked around, from the saved preferences. */
+function targetRating(rating: number): number {
+  if (!readRated() && readLevel()) return readLevel();
+  return rating + DIFFICULTY[readDiff()].offset;
+}
+
+function PzControls({ prefs, rating, compact }: { prefs: ReturnType<typeof usePzPrefs>; rating: number; compact?: boolean }) {
+  const { rated, diff, level } = prefs;
+  return (
+    <div className={`pz-controls ${compact ? 'compact' : ''}`}>
+      <div className="pz-ctl-row">
+        {compact && <span className="small muted">Mode</span>}
+        <div className={`seg ${compact ? 'seg-sm' : ''} pz-rated-seg`} role="radiogroup" aria-label="Rated or casual">
+          <button role="radio" aria-checked={rated} className={rated ? 'active' : ''} onClick={() => prefs.setRated(true)}>
+            <Icon name="chart" size={14} /> Rated
+          </button>
+          <button role="radio" aria-checked={!rated} className={!rated ? 'active' : ''} onClick={() => prefs.setRated(false)}>
+            <Icon name="coffee" size={14} /> Casual
+          </button>
+        </div>
+      </div>
+      <div className="pz-ctl-row">
+        {compact && <span className="small muted">{rated ? 'Difficulty' : 'Level'}</span>}
+        {rated ? (
+          <div className={`seg ${compact ? 'seg-sm' : ''}`} role="radiogroup" aria-label="Difficulty">
+            {(Object.keys(DIFFICULTY) as Difficulty[]).map((d) => (
+              <button key={d} role="radio" aria-checked={diff === d} className={diff === d ? 'active' : ''} onClick={() => prefs.setDiff(d)} title={DIFFICULTY[d].text}>
+                {DIFFICULTY[d].label}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className={`seg ${compact ? 'seg-sm' : ''}`} role="radiogroup" aria-label="Puzzle level">
+            {LEVELS.map((n) => (
+              <button key={n} role="radio" aria-checked={level === n} className={level === n ? 'active' : ''} onClick={() => prefs.setLevel(n)}>
+                {n === 0 ? 'Mine' : n}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      {!compact && (
+        <span className="muted small">
+          {rated ? (
+            <>
+              Your rating moves with every puzzle, so they get harder as you improve. {DIFFICULTY[diff].text} Puzzles around{' '}
+              <strong>{rating + DIFFICULTY[diff].offset}</strong>.
+            </>
+          ) : (
+            <>
+              No rating changes – practise freely. Puzzles around <strong>{level || rating}</strong>.
+            </>
+          )}
+        </span>
+      )}
+    </div>
+  );
+}
 
 export function PuzzlesPage({ sub, id }: { sub?: string; id?: string }) {
   if (sub === 'play') return <PlayPage />;
@@ -128,11 +217,7 @@ const METHODS: { id: string; icon: string; title: string; summary: string; body:
 function PuzzleHome() {
   const pz = useStore((s) => s.puzzles);
   const { list } = usePuzzles();
-  const [diff, setDiffState] = useState<Difficulty>(readDiff);
-  const setDiff = (d: Difficulty) => {
-    setDiffState(d);
-    localStorage.setItem(DIFF_KEY, d);
-  };
+  const prefs = usePzPrefs();
   const due = dueReviews(pz).length;
   const today = pz.day.key === new Date().toDateString() ? pz.day : { solved: 0, tried: 0 };
   const deep = list ? list.filter((p) => solverMoves(p) >= 4).length : 0;
@@ -159,18 +244,9 @@ function PuzzleHome() {
           </span>
         </div>
         <div className="pz-go">
-          <div className="seg" role="radiogroup" aria-label="Difficulty">
-            {(Object.keys(DIFFICULTY) as Difficulty[]).map((d) => (
-              <button key={d} role="radio" aria-checked={diff === d} className={diff === d ? 'active' : ''} onClick={() => setDiff(d)}>
-                {DIFFICULTY[d].label}
-              </button>
-            ))}
-          </div>
-          <span className="muted small">
-            {DIFFICULTY[diff].text} Puzzles around <strong>{pz.rating + DIFFICULTY[diff].offset}</strong>.
-          </span>
+          <PzControls prefs={prefs} rating={pz.rating} />
           <LinkButton href={href('/puzzles/play', { mode: 'rated' })} variant="primary" size="lg" icon="play">
-            Start solving
+            {prefs.rated ? 'Start rated puzzles' : 'Start casual puzzles'}
           </LinkButton>
         </div>
       </section>
@@ -567,7 +643,7 @@ function Timer({ start, running }: { start: React.MutableRefObject<number>; runn
    ===================================================================== */
 
 type Mode = 'rated' | 'theme' | 'calc' | 'review';
-const MODE_LABEL: Record<Mode, string> = { rated: 'Rated puzzles', theme: 'Theme', calc: 'Hard calculation', review: 'Review my misses' };
+const MODE_LABEL: Record<Mode, string> = { rated: 'Puzzles', theme: 'Theme', calc: 'Hard calculation', review: 'Review my misses' };
 
 function PlayPage() {
   const route = useRoute();
@@ -575,7 +651,7 @@ function PlayPage() {
   const theme = route.query.get('theme') ?? undefined;
   const { list, error } = usePuzzles();
   const pz = useStore((s) => s.puzzles);
-  const [diff, setDiffState] = useState<Difficulty>(readDiff);
+  const prefs = usePzPrefs();
   const [cur, setCur] = useState<Puzzle | null>(null);
   const [delta, setDelta] = useState<number | null>(null);
   const [session, setSession] = useState({ solved: 0, tried: 0 });
@@ -590,8 +666,9 @@ function PlayPage() {
       const p = ids.map((id) => list.find((x) => x.id === id)).find(Boolean);
       return p ?? null;
     }
-    if (mode === 'calc') return pickPuzzle(list, { target: Math.max(1900, rating + 150), minMoves: 4, avoid: seen.current });
-    return pickPuzzle(list, { target: rating + DIFFICULTY[readDiff()].offset, theme: mode === 'theme' ? theme : undefined, avoid: seen.current });
+    if (mode === 'calc')
+      return pickPuzzle(list, { target: Math.max(1900, !readRated() && readLevel() ? readLevel() : rating + 150), minMoves: 4, avoid: seen.current });
+    return pickPuzzle(list, { target: targetRating(rating), theme: mode === 'theme' ? theme : undefined, avoid: seen.current });
   };
 
   const next = () => {
@@ -615,14 +692,9 @@ function PlayPage() {
 
   const onDone = (r: PuzzleResult) => {
     if (!cur) return;
-    const d = recordPuzzle(cur, r, { rated: mode !== 'review' });
+    const d = recordPuzzle(cur, r, { rated: mode !== 'review' && readRated() });
     setDelta(d);
     setSession((s) => ({ solved: s.solved + (r.ok ? 1 : 0), tried: s.tried + 1 }));
-  };
-
-  const setDiff = (d: Difficulty) => {
-    setDiffState(d);
-    localStorage.setItem(DIFF_KEY, d);
   };
 
   if (error)
@@ -670,35 +742,38 @@ function PlayPage() {
           </span>
         )}
       </span>
-      {mode !== 'review' && <span className="pz-badge">{pz.rating}</span>}
+      {mode !== 'review' &&
+        (prefs.rated ? (
+          <span className="pz-badge" title="Your puzzle rating">
+            {pz.rating}
+          </span>
+        ) : (
+          <span className="pz-badge casual" title="Casual – your rating doesn’t change">
+            Casual
+          </span>
+        ))}
     </>
   );
 
   const info = (
     <div className="card tight pz-info">
       {mode === 'rated' || mode === 'theme' ? (
-        <div className="pz-diff">
-          <span className="small muted">Difficulty</span>
-          <div className="seg seg-sm">
-            {(Object.keys(DIFFICULTY) as Difficulty[]).map((d) => (
-              <button key={d} className={diff === d ? 'active' : ''} onClick={() => setDiff(d)} title={DIFFICULTY[d].text}>
-                {DIFFICULTY[d].label}
-              </button>
-            ))}
-          </div>
-        </div>
+        <PzControls prefs={prefs} rating={pz.rating} compact />
       ) : mode === 'calc' ? (
-        <p className="small muted no-margin">
-          <strong>{solverMoves(cur)} moves to find.</strong> Calculate the whole line before your first move: checks, captures, threats – and your
-          opponent’s best reply.
-        </p>
+        <>
+          <p className="small muted no-margin">
+            <strong>{solverMoves(cur)} moves to find.</strong> Calculate the whole line before your first move: checks, captures, threats – and
+            your opponent’s best reply.
+          </p>
+          <PzControls prefs={prefs} rating={pz.rating} compact />
+        </>
       ) : (
         <p className="small muted no-margin">You missed this one before. Solve it cleanly to push it further out.</p>
       )}
     </div>
   );
 
-  return <PuzzlePlayer key={cur.id} puzzle={cur} onDone={onDone} onNext={next} delta={mode === 'review' ? null : delta} header={header} info={info} />;
+  return <PuzzlePlayer key={cur.id} puzzle={cur} onDone={onDone} onNext={next} delta={mode === 'review' || !prefs.rated ? null : delta} header={header} info={info} />;
 }
 
 const getPz = () => getState().puzzles;

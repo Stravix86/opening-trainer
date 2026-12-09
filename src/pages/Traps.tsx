@@ -3,9 +3,10 @@ import type { Key } from '@lichess-org/chessground/types';
 import { Board } from '../components/Board';
 import { MoveList, useArrowKeys } from '../components/MoveList';
 import { AddToRepertoireDialog } from '../components/AddToRepertoire';
-import { Button, EmptyState, Icon, LinkButton, SideBadge, Tag } from '../components/ui';
+import { Button, EmptyState, Icon, LinkButton, Section } from '../components/ui';
 import { fenAfter, formatLine, lastMoveSquares, sanSquares, sideAtPly, sideName, tryMove, type Side } from '../lib/chess';
 import { TRAPS, type Trap } from '../data/traps';
+import { useFocusMode } from '../lib/focus';
 
 export function TrapsPage({ id }: { id?: string }) {
   const trap = id ? TRAPS.find((t) => t.id === id) : undefined;
@@ -19,51 +20,137 @@ export function TrapsPage({ id }: { id?: string }) {
   return <TrapList />;
 }
 
+/* Progress: learned = finished once with arrows, mastered = sprung from memory without a slip. */
+const PROGRESS_KEY = 'ot.traps';
+type TrapProgress = Record<string, { learned?: boolean; mastered?: boolean }>;
+function readProgress(): TrapProgress {
+  try {
+    return JSON.parse(localStorage.getItem(PROGRESS_KEY) || '{}');
+  } catch {
+    return {};
+  }
+}
+function markTrap(id: string, what: 'learned' | 'mastered') {
+  const p = readProgress();
+  p[id] = { ...p[id], learned: true, ...(what === 'mastered' ? { mastered: true } : {}) };
+  localStorage.setItem(PROGRESS_KEY, JSON.stringify(p));
+}
+
+const isMate = (t: Trap) => t.result === 'Checkmate';
+const shortResult = (r: string) => r.replace(/ \(.*\)$/, '');
+
 function TrapList() {
-  const [side, setSide] = useState<'all' | Side>('all');
+  const [side, setSide] = useState<'all' | Side>(() => (localStorage.getItem('ot.traps.side') as 'all' | Side) || 'all');
+  const pick = (v: 'all' | Side) => {
+    setSide(v);
+    localStorage.setItem('ot.traps.side', v);
+  };
+  const progress = useMemo(readProgress, []);
   const list = TRAPS.filter((t) => side === 'all' || t.trapper === side);
+  const mastered = TRAPS.filter((t) => progress[t.id]?.mastered).length;
+  const nextUp = list.find((t) => !progress[t.id]?.mastered);
+  const counts = { all: TRAPS.length, w: TRAPS.filter((t) => t.trapper === 'w').length, b: TRAPS.filter((t) => t.trapper === 'b').length };
+
   return (
-    <div className="page">
-      <div className="page-head">
+    <div className="page traps-page">
+      <div className="page-head compact">
         <div>
           <h1>Opening traps</h1>
-          <p className="lead">Famous traps to spring on opponents – and to avoid yourself. Watch each one, then play it from memory.</p>
+          <p className="lead">Win in under 15 moves against careless opponents – and never fall for these yourself.</p>
         </div>
-        <div className="seg">
+      </div>
+
+      <section className="card traps-hero">
+        <div className="th-progress">
+          <span className="kicker">Your traps</span>
+          <div className="th-count">
+            <strong>{mastered}</strong>
+            <span className="muted">/ {TRAPS.length} mastered</span>
+          </div>
+          <div className="progress">
+            <i style={{ transform: `scaleX(${mastered / TRAPS.length})` }} />
+          </div>
+        </div>
+        <ol className="th-steps" aria-label="How it works">
+          <li>
+            <Icon name="bulb" size={16} />
+            <span>
+              <strong>Learn</strong>
+            </span>
+          </li>
+          <li>
+            <Icon name="eye" size={16} />
+            <span>
+              <strong>Watch</strong>
+            </span>
+          </li>
+          <li>
+            <Icon name="target" size={16} />
+            <span>
+              <strong>From memory</strong>
+            </span>
+          </li>
+        </ol>
+        {nextUp && (
+          <LinkButton href={`#/traps/${nextUp.id}`} variant="primary" icon="play" className="th-go">
+            {progress[nextUp.id]?.learned ? 'Master' : 'Learn'}: {nextUp.name}
+          </LinkButton>
+        )}
+      </section>
+
+      <div className="traps-filter">
+        <div className="seg" role="radiogroup" aria-label="Side">
           {(
             [
               ['all', 'All'],
-              ['w', 'For White'],
-              ['b', 'For Black'],
+              ['w', 'As White'],
+              ['b', 'As Black'],
             ] as ['all' | Side, string][]
           ).map(([v, l]) => (
-            <button key={v} className={side === v ? 'active' : ''} onClick={() => setSide(v)}>
-              {l}
+            <button key={v} role="radio" aria-checked={side === v} className={side === v ? 'active' : ''} onClick={() => pick(v)}>
+              {l} <span className="seg-n">{counts[v]}</span>
             </button>
           ))}
         </div>
       </div>
-      <div className="grid cols-4 trap-grid">
+
+      <div className="trap-list">
         {list.map((t) => {
           const sans = t.moves.split(' ');
+          const st = progress[t.id];
           return (
-            <a key={t.id} href={`#/traps/${t.id}`} className="card card-link trap-card">
-              <div className="trap-board">
+            <a key={t.id} href={`#/traps/${t.id}`} className={`trap-tile ${isMate(t) ? 'mate' : 'win'}`}>
+              <div className="trap-thumb">
                 <Board preview fen={fenAfter(sans)} orientation={t.trapper} lastMove={lastMoveSquares(sans)} />
               </div>
-              <div className="row-gap">
-                <SideBadge side={t.trapper} />
-                <Tag tone={t.result === 'Checkmate' ? 'warn' : 'accent'}>{t.result}</Tag>
+              <div className="trap-info">
+                <div className="trap-meta">
+                  <span className={`trap-result ${isMate(t) ? 'mate' : 'win'}`}>
+                    <Icon name={isMate(t) ? 'crown' : 'target'} size={12} /> {shortResult(t.result)}
+                  </span>
+                  <span className="muted xsmall">
+                    {Math.ceil(sans.length / 2)} moves · {t.level}
+                  </span>
+                </div>
+                <strong className="trap-name">{t.name}</strong>
+                <span className="trap-opening muted small">
+                  <span className={`dot side-${t.trapper}`} /> {t.opening}
+                </span>
+                <p className="trap-sum muted small">{t.summary}</p>
               </div>
-              <strong>{t.name}</strong>
-              <span className="muted small">{t.opening}</span>
-              <p className="muted small clamp-2">{t.summary}</p>
+              {st?.mastered ? (
+                <span className="trap-status done" title="Mastered">
+                  <Icon name="check" size={14} />
+                </span>
+              ) : st?.learned ? (
+                <span className="trap-status learned" title="Learned – now play it from memory" />
+              ) : null}
             </a>
           );
         })}
       </div>
       <p className="muted xsmall">
-        Traps work against unprepared opponents. Several of these openings are objectively dubious – the notes say how the victim should play
+        Traps work against unprepared opponents. Several of these openings are objectively dubious – each trap shows how the victim should play
         instead.
       </p>
     </div>
@@ -81,6 +168,7 @@ function TrapPlayer({ trap }: { trap: Trap }) {
   const [misses, setMisses] = useState(0);
   const [flash, setFlash] = useState<Record<string, string>>({});
   const [adding, setAdding] = useState(false);
+  useFocusMode(true);
 
   const fen = fenAfter(sans.slice(0, ply));
   const interactive = mode === 'learn' || mode === 'play';
@@ -100,6 +188,13 @@ function TrapPlayer({ trap }: { trap: Trap }) {
     const t = setTimeout(() => setFlash({}), 700);
     return () => clearTimeout(t);
   }, [flash]);
+
+  useEffect(() => {
+    if (ply !== N) return;
+    if (mode === 'learn') markTrap(trap.id, 'learned');
+    if (mode === 'play' && misses === 0) markTrap(trap.id, 'mastered');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ply]);
 
   const step = (d: number) => mode === 'watch' && setPly((p) => Math.max(0, Math.min(N, p + d)));
   useArrowKeys({
@@ -163,12 +258,16 @@ function TrapPlayer({ trap }: { trap: Trap }) {
   const isMistake = lastPly === trap.mistake;
 
   return (
-    <div className="page lesson-page">
-      <nav className="crumbs">
-        <a href="#/traps">Traps</a>
-        <Icon name="right" size={14} />
-        <span>{trap.name}</span>
-      </nav>
+    <div className="page lesson-page trap-page">
+      <div className="trap-top">
+        <a href="#/traps" className="link small">
+          <Icon name="left" size={15} /> Traps
+        </a>
+        <span className="trap-top-name">{trap.name}</span>
+        <span className={`trap-result ${isMate(trap) ? 'mate' : 'win'}`}>
+          <Icon name={isMate(trap) ? 'crown' : 'target'} size={12} /> {shortResult(trap.result)}
+        </span>
+      </div>
       <div className="board-layout">
         <div className="board-col">
           <Board
@@ -200,15 +299,10 @@ function TrapPlayer({ trap }: { trap: Trap }) {
           </div>
         </div>
         <div className="side-col">
-          <div className="lesson-head">
-            <div className="row-gap wrap">
-              <SideBadge side={trap.trapper} />
-              <Tag tone="muted">{trap.level}</Tag>
-              <Tag tone={trap.result === 'Checkmate' ? 'warn' : 'accent'}>{trap.result}</Tag>
-            </div>
-            <h1 className="h2">{trap.name}</h1>
+          <div className="lesson-head trap-head">
+            <h1 className="h3">{trap.name}</h1>
             <p className="muted small">
-              {trap.opening}
+              <span className={`dot side-${trap.trapper}`} /> For {sideName(trap.trapper)} · {trap.opening} · {trap.level}
               {trap.openingId && (
                 <>
                   {' · '}
@@ -218,7 +312,7 @@ function TrapPlayer({ trap }: { trap: Trap }) {
             </p>
           </div>
 
-          <div className="seg">
+          <div className="seg trap-modes">
             <button className={mode === 'learn' ? 'active' : ''} onClick={() => start('learn')}>
               <Icon name="bulb" size={15} /> Learn
             </button>
@@ -317,25 +411,22 @@ function TrapPlayer({ trap }: { trap: Trap }) {
             )}
           </div>
 
-          <div className="card tight">
-            <h3 className="h4">
-              <Icon name="alert" size={16} /> How to avoid it
-            </h3>
-            <p className="small">{trap.avoid}</p>
-          </div>
-
-          <div className="card tight">
-            <h3 className="h4">Moves</h3>
-            <MoveList
-              sans={interactive && !done ? sans.slice(0, ply) : sans}
-              ply={ply}
-              onSelect={mode === 'watch' ? setPly : undefined}
-              classFor={(i) => (i === trap.mistake && (mode === 'watch' || done) ? 'mistake' : undefined)}
-            />
-            <p className="muted xsmall">
-              Source: <a href={`https://en.wikipedia.org/wiki/${trap.source}`} target="_blank" rel="noreferrer">Wikipedia</a>. Lines replayed
-              and checked move by move.
-            </p>
+          <div className="trap-folds">
+            <Section id="trap-avoid" title="How to avoid it" icon="alert" summary="If you’re on the other side">
+              <p className="small no-margin">{trap.avoid}</p>
+            </Section>
+            <Section id="trap-moves" title="All moves" icon="list" summary={`${Math.ceil(N / 2)} moves`}>
+              <MoveList
+                sans={interactive && !done ? sans.slice(0, ply) : sans}
+                ply={ply}
+                onSelect={mode === 'watch' ? setPly : undefined}
+                classFor={(i) => (i === trap.mistake && (mode === 'watch' || done) ? 'mistake' : undefined)}
+              />
+              <p className="muted xsmall">
+                Source: <a href={`https://en.wikipedia.org/wiki/${trap.source}`} target="_blank" rel="noreferrer">Wikipedia</a>. Lines replayed
+                and checked move by move.
+              </p>
+            </Section>
           </div>
         </div>
       </div>
