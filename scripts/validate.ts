@@ -33,3 +33,13 @@ for (const l of LESSONS) for (const ch of l.chapters) {
   console.log(`${l.openingId}/${ch.id}: ${sans.length} plies, ${texts} notes, side ${side}`);
 }
 console.log(errors ? `${errors} errors` : 'ALL OK');
+// Free courses: ids look like Lichess study ids and link to real openings.
+import { COURSES } from '../src/data/courses.ts';
+{
+  let bad = 0;
+  for (const c of COURSES) {
+    if (!/^[A-Za-z0-9]{8}$/.test(c.id)) { bad++; console.log('ERR course id', c.id); }
+    for (const o of c.openings) if (!OPENINGS.find((x) => x.id === o)) { bad++; console.log('ERR course', c.id, 'unknown opening', o); }
+  }
+  console.log(bad ? `${bad} course errors` : `courses OK (${COURSES.length})`);
+}

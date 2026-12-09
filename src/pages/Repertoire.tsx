@@ -3,7 +3,9 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Board } from '../components/Board';
 import { MoveList, useArrowKeys } from '../components/MoveList';
 import { ExplorerPanel } from '../components/ExplorerPanel';
-import { Button, EmptyState, Icon, LinkButton, Menu, Modal, SideBadge, Tag, toast } from '../components/ui';
+import { Button, EmptyState, Icon, LinkButton, Menu, Modal, SideBadge, Spinner, Tag, toast } from '../components/ui';
+import { sourceLabel, useExplorerSource } from '../lib/explorer';
+import { freqLabel, pctText, useLineFrequencies } from '../lib/frequency';
 import { fenAfter, formatLine, lastMoveSquares, sideAtPly, sideName, tryMove, turnOf, type Side } from '../lib/chess';
 import { nameLine, positionName } from '../lib/libraryIndex';
 import { href, movesParam, navigate, useRoute } from '../lib/router';
@@ -863,17 +865,66 @@ function Builder({ rep }: { rep: Repertoire }) {
 
 /* ---------------------------------------------------------------------- */
 
-/** Every line in the repertoire as a row: name, moves, progress, practise. */
+/** Every line in the repertoire as a row: name, moves, how common, progress, practise. */
 function LinesList({ rep, lines, active, onPick }: { rep: Repertoire; lines: string[][]; active: string[]; onPick: (l: string[]) => void }) {
   const training = useStore((s) => s.training);
   const [q, setQ] = useState('');
+  const [check, setCheck] = useState(false);
+  const [byFreq, setByFreq] = useState(false);
+  const { src } = useExplorerSource();
+  const { freqs, progress, error } = useLineFrequencies(lines, rep.side, src, check);
   const rows = useMemo(() => lines.map((l) => ({ line: l, name: positionName(nameLine(l)), key: l.join(' ') })), [lines]);
   const needle = q.trim().toLowerCase();
-  const shown = needle ? rows.filter((r) => r.name.toLowerCase().includes(needle) || r.key.toLowerCase().includes(needle)) : rows;
+  let shown = needle ? rows.filter((r) => r.name.toLowerCase().includes(needle) || r.key.toLowerCase().includes(needle)) : rows;
+  if (byFreq) shown = [...shown].sort((x, y) => (freqs[y.key]?.rarest?.share ?? (freqs[y.key] ? 1 : -1)) - (freqs[x.key]?.rarest?.share ?? (freqs[x.key] ? 1 : -1)));
   const cur = active.join(' ');
+  const rare = Object.values(freqs).filter((f) => freqLabel(f).label === 'Rare').length;
   if (!lines.length) return <p className="muted small">No saved lines yet.</p>;
   return (
     <div className="rep-lines">
+      <div className="freq-bar">
+        {!check ? (
+          <>
+            <span className="small muted">Will you actually meet these lines? Check them against real games.</span>
+            <Button size="sm" icon="chart" onClick={() => setCheck(true)}>
+              How common are they?
+            </Button>
+          </>
+        ) : progress ? (
+          <span className="small muted row-gap">
+            <Spinner /> Checking {sourceLabel(src, true)}… {progress.done}/{progress.total} positions
+          </span>
+        ) : error ? (
+          <span className="small">
+            Couldn’t finish: {error}{' '}
+            <button className="linkish" onClick={() => setCheck(false)}>
+              Reset
+            </button>
+          </span>
+        ) : (
+          <>
+            <span className="small">
+              Based on {sourceLabel(src, true)}
+              {src.db === 'masters' && (
+                <>
+                  {' '}(<a href="#/explorer" className="link">connect Lichess</a> to use players at your rating)
+                </>
+              )}
+              .{' '}
+              {rare > 0 ? (
+                <strong className="warn-text">
+                  {rare} line{rare > 1 ? 's contain' : ' contains'} an opponent move played in under 3% of games – you’ll seldom meet {rare > 1 ? 'them' : 'it'}.
+                </strong>
+              ) : (
+                'No line relies on a rare opponent move.'
+              )}
+            </span>
+            <label className="small row-gap">
+              <input type="checkbox" checked={byFreq} onChange={(e) => setByFreq(e.target.checked)} /> Most common first
+            </label>
+          </>
+        )}
+      </div>
       {lines.length > 6 && (
         <label className="search search-sm">
           <Icon name="search" size={15} />
@@ -882,12 +933,29 @@ function LinesList({ rep, lines, active, onPick }: { rep: Repertoire; lines: str
       )}
       {shown.map((r) => {
         const m = mastery(training[trainKey(rep.id, r.line)]);
+        const f = freqs[r.key];
+        const fl = f ? freqLabel(f) : null;
         return (
           <div key={r.key} className={`rl-row ${cur && r.key.startsWith(cur) && cur.length > 0 ? 'on-path' : ''}`}>
             <button className="rl-main" onClick={() => onPick(r.line)} title="Show this line on the board">
               <span className="rl-name clamp-1">{r.name || 'Unnamed line'}</span>
               <span className="rl-moves clamp-1">{formatLine(r.line, 0)}</span>
             </button>
+            {fl && f && (
+              <span
+                className={`freq-pill tone-${fl.tone}`}
+                title={
+                  (f.rarest
+                    ? `The opponent’s least-played move in this line is ${formatLine([f.rarest.san], f.rarest.ply)}, chosen in ${pctText(f.rarest.share)} of games there. `
+                    : '') +
+                  `Overall, opponents follow the whole line in about ${pctText(f.reach ?? 0)} of games.` +
+                  (f.partial ? ' The database runs out of games before the end of the line.' : '')
+                }
+              >
+                {fl.label}
+                {f.rarest && fl.tone !== 'good' ? ` · ${formatLine([f.rarest.san], f.rarest.ply)} ${pctText(f.rarest.share)}` : ''}
+              </span>
+            )}
             <span className={`rl-dot m-${m}`} title={MASTERY_LABEL[m]} />
             <a className="icon-btn" href={href('/train', { rep: rep.id, line: movesParam(r.line) })} aria-label="Practise this line" title="Practise this line">
               <Icon name="target" size={17} />
