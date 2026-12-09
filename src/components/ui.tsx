@@ -31,6 +31,8 @@ const P: Record<string, string> = {
   down: 'M6 9l6 6 6-6',
   alert: 'M12 3l10 18H2zM12 10v5M12 18h.01',
   crown: 'M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5zM5 19h14',
+  flag: 'M5 21V4M5 4c4-2 7 2 11 0l3-1v10l-3 1c-4 2-7-2-11 0',
+  king: 'M12 2v4M10 4h4M8 8h8l-1.5 5h-5zM9.5 13 8 20h8l-1.5-7M6 20h12v2H6z',
   chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
   layers: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5M3 17.5l9 5 9-5',
   spark: 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6',

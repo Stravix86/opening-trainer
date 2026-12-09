@@ -55,18 +55,31 @@ export interface Study {
   createdAt: number;
 }
 
+export interface DrillProgress {
+  solved: boolean;
+  clean: boolean; // solved at least once with no mistakes and no hints
+  attempts: number;
+  lastAt: number;
+}
+export interface EndgameProgress {
+  sections: string[]; // guided sections completed
+  drills: Record<string, DrillProgress>;
+  updatedAt: number;
+}
+
 export interface AppState {
   version: 1;
   repertoires: Repertoire[];
   studies: Study[];
   training: Record<string, LineProgress>; // key: `${repId}|${line}`
   lessons: Record<string, LessonProgress>;
+  endgames: Record<string, EndgameProgress>;
   seeded: boolean;
 }
 
 const KEY = 'ot.state.v1';
 
-const empty = (): AppState => ({ version: 1, repertoires: [], studies: [], training: {}, lessons: {}, seeded: false });
+const empty = (): AppState => ({ version: 1, repertoires: [], studies: [], training: {}, lessons: {}, endgames: {}, seeded: false });
 
 function load(): AppState {
   try {
@@ -381,6 +394,23 @@ export function mergeTree(id: string, src: TreeLike, maxPlies = 80): number {
   walk(src, root, 0);
   if (added) updateRep(id, (r) => ({ ...r, root }));
   return added;
+}
+
+/* ---------- endgames ---------- */
+
+const egCur = (id: string): EndgameProgress => state.endgames[id] ?? { sections: [], drills: {}, updatedAt: 0 };
+
+export function markEgSection(topicId: string, sectionId: string) {
+  const cur = egCur(topicId);
+  if (cur.sections.includes(sectionId)) return;
+  commit({ ...state, endgames: { ...state.endgames, [topicId]: { ...cur, sections: [...cur.sections, sectionId], updatedAt: Date.now() } } });
+}
+
+export function recordEgDrill(topicId: string, drillId: string, result: { solved: boolean; clean: boolean }) {
+  const cur = egCur(topicId);
+  const d = cur.drills[drillId] ?? { solved: false, clean: false, attempts: 0, lastAt: 0 };
+  const next: DrillProgress = { solved: d.solved || result.solved, clean: d.clean || result.clean, attempts: d.attempts + 1, lastAt: Date.now() };
+  commit({ ...state, endgames: { ...state.endgames, [topicId]: { ...cur, drills: { ...cur.drills, [drillId]: next }, updatedAt: Date.now() } } });
 }
 
 /* ---------- misc ---------- */

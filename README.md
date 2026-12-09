@@ -10,6 +10,11 @@ Stockfish after a line, PGN and Lichess-study import, openings grouped by style 
 quiz, an opening-traps section, a "My games" report from Lichess/Chess.com usernames, and a Masters
 section built from top players' recent Chess.com games.
 
+**Endgames** (`#/endgames`): 23 topics on a four-stage path (basic mates → pawn technique → rook,
+minor-piece and queen endings → advanced ideas). Each topic has guided lessons (you play the moves;
+wrong moves get an explanation or a live tablebase verdict) and practice drills against perfect
+defence from the Lichess tablebase. Progress and mastery are saved locally.
+
 ## Run it
 
 ```bash
@@ -17,6 +22,7 @@ npm install
 npm run dev        # http://localhost:5173
 npm run build      # production build in dist/
 node scripts/validate.ts   # checks every library line and lesson move is legal
+node scripts/check-endgames.ts   # checks every endgame lesson move against the tablebase
 ```
 
 ## How it's built
@@ -32,6 +38,8 @@ node scripts/validate.ts   # checks every library line and lesson move is legal
   to those two sites.
 - Statistics: the public Lichess Masters explorer (`explorer.lichess.ovh/masters`), cached for a week.
   If it can't be reached the UI shows an error, never made-up numbers.
+- Endgames: the public Lichess tablebase (`tablebase.lichess.ovh`, exact for up to 7 pieces) plays
+  the defence in drills and judges moves that differ from a lesson. Requests are queued and cached.
 
 ## Content
 
@@ -42,6 +50,11 @@ node scripts/validate.ts   # checks every library line and lesson move is legal
 - `src/data/sources.ts` – references shown with each opening and chapter.
 - `src/data/traps.ts` – 13 opening traps, each replayed with chess.js (the mates are verified).
 - `src/data/masters.ts` – Chess.com handles for the Masters section.
+- `src/data/endgames/` – endgame topics. Every lesson line is verified by `scripts/check-endgames.ts`
+  (each of your moves must keep the result, each listed mistake must really lose it). The 8-piece
+  breakthrough lesson, beyond the tablebase, was checked with Stockfish. Explanations are original
+  summaries of standard endgame theory; famous positions (Réti, Capablanca, Grigoriev,
+  Gligorić–Fischer) are credited in the lessons.
 
 ## Spaced repetition
 

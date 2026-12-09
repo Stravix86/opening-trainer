@@ -14,12 +14,14 @@ import { MastersPage, MyGamesPage } from './pages/Games';
 import { DiscoverPage } from './pages/Discover';
 import { QuizPage } from './pages/Quiz';
 import { TrapsPage } from './pages/Traps';
+import { EndgamesPage } from './pages/Endgames';
 import { isDue, allLines, trainKey, useStore } from './lib/store';
 
 const NAV = [
   { path: 'library', label: 'Library', icon: 'book' },
   { path: 'discover', label: 'Styles', icon: 'star' },
   { path: 'traps', label: 'Traps', icon: 'alert' },
+  { path: 'endgames', label: 'Endgames', icon: 'flag' },
   { path: 'masters', label: 'Masters', icon: 'crown' },
   { path: 'repertoire', label: 'Repertoire', icon: 'tree' },
   { path: 'train', label: 'Train', icon: 'target' },
@@ -33,7 +35,7 @@ const MORE = [
 ];
 const MOBILE_TABS = [
   { path: 'library', label: 'Learn', icon: 'book' },
-  { path: 'discover', label: 'Styles', icon: 'star' },
+  { path: 'endgames', label: 'Endgames', icon: 'flag' },
   { path: 'repertoire', label: 'Repertoire', icon: 'tree' },
   { path: 'train', label: 'Train', icon: 'target' },
 ];
@@ -143,6 +145,7 @@ export default function App() {
       discover: 'Opening styles',
       quiz: 'Opening quiz',
       traps: 'Opening traps',
+      endgames: 'Endgames',
     };
     document.title = `${titles[top] ?? 'Opening Trainer'} · Opening Trainer`;
   }, [top]);
@@ -190,6 +193,9 @@ export default function App() {
       break;
     case 'discover':
       page = <DiscoverPage />;
+      break;
+    case 'endgames':
+      page = <EndgamesPage id={route.parts[1]} sub={route.parts[2]} />;
       break;
     case 'traps':
       page = <TrapsPage id={route.parts[1]} />;
