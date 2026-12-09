@@ -11,6 +11,7 @@ export function AddToRepertoireDialog({
   comments,
   extraLines,
   onClose,
+  openAt,
 }: {
   line: string[];
   extraLines?: string[][];
@@ -18,6 +19,8 @@ export function AddToRepertoireDialog({
   suggestedName?: string;
   comments?: Record<number, string>;
   onClose: () => void;
+  /** Open the repertoire editor at this position after saving ("Edit in my repertoire"). */
+  openAt?: string[];
 }) {
   const reps = useStore((s) => s.repertoires);
   const [chosenSide, setChosenSide] = useState<Side>(side);
@@ -42,10 +45,12 @@ export function AddToRepertoireDialog({
     } else repName = reps.find((r) => r.id === repId)?.name ?? '';
     let added = addLine(repId, line, comments);
     for (const l of extraLines ?? []) added += addLine(repId, l);
+    const editHref = href(`/repertoire/${repId}`, { line: movesParam(openAt ?? line) });
     toast(added ? `Added ${added} move${added > 1 ? 's' : ''} to “${repName}”` : `“${repName}” already contains this line`, {
-      action: { label: 'Train it', href: href('/train', { rep: repId, line: movesParam(line) }) },
+      action: openAt ? undefined : { label: 'Edit it', href: editHref },
     });
     onClose();
+    if (openAt) location.hash = editHref;
   };
 
   return (

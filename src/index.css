@@ -5654,3 +5654,16 @@ html { scrollbar-gutter: stable; }
 /* Gentle page entrance – opacity only, so nothing moves. */
 main > .page { animation: pageIn 0.18s ease-out; }
 @keyframes pageIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* repertoire editor: two tabs */
+.rep-tabs button { flex: 1; }
+.rep-lines-view { margin-bottom: 10px; }
+.rep-lines-view button { display: inline-flex; align-items: center; gap: 5px; }
+.rep-explorer { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.rep-explorer .explorer-panel h3 { font-size: 14px; }
+.rep-chip-hint { margin: 6px 0 0; }
+@media (max-width: 480px) {
+  .hide-narrow { display: none; }
+  .board-controls { gap: 2px; }
+  .board-controls .toggle { gap: 4px; font-size: 12.5px; }
+}
