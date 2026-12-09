@@ -439,10 +439,12 @@ const ERAS: { title: string; from: number; to: number }[] = [
 ];
 const yearOf = (m: WcMatch) => parseInt(m.year, 10);
 /** 'Carlsen, Magnus' → 'Magnus Carlsen'. */
-const nameOf = (n: string) => (n.includes(', ') ? n.split(', ').reverse().join(' ') : n);
+// Chinese names keep the family name first.
+const FAMILY_FIRST = new Set(['Ding']);
+const nameOf = (n: string) => (!n.includes(', ') ? n : FAMILY_FIRST.has(n.split(', ')[0]) ? n.replace(', ', ' ') : n.split(', ').reverse().join(' '));
 const lastName = (n: string) => (n.includes(', ') ? n.split(', ')[0] : n.split(' ').slice(-1)[0] === 'D' ? n : n.split(' ').slice(-1)[0]);
 const points = (res: string, white: boolean) => (res === '1-0' ? (white ? 1 : 0) : res === '0-1' ? (white ? 0 : 1) : res === '1/2-1/2' ? 0.5 : 0);
-const fmt = (x: number) => String(x).replace('.5', '½');
+const fmt = (x: number) => (x % 1 ? `${Math.floor(x) || ''}½` : String(x));
 
 function WcList() {
   const total = WC_MATCHES.reduce((a, m) => a + m.n, 0);
