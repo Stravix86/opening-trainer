@@ -278,6 +278,54 @@ export function AnalysisPage({ explorerFirst = false }: { explorerFirst?: boolea
   };
   const tree = renderFrom(root.current, true, 0);
 
+  const tools = (
+    <>
+      <div className="btn-row an-tools">
+        <Button size="sm" variant="ghost" icon="download" onClick={() => setLoadOpen((o) => !o)}>
+          Load FEN / PGN
+        </Button>
+        <Button size="sm" variant="ghost" icon="file" onClick={() => copy('fen')}>
+          Copy FEN
+        </Button>
+        <Button size="sm" variant="ghost" icon="list" onClick={() => copy('pgn')} disabled={!sans.length}>
+          Copy PGN
+        </Button>
+        {standardStart && (
+          <Button size="sm" variant="ghost" icon="plus" onClick={() => setAdding(true)} disabled={!sans.length}>
+            Add to repertoire
+          </Button>
+        )}
+        <Button size="sm" variant="ghost" icon="retry" onClick={reset} disabled={!cur.parent && !root.current.children.length && standardStart}>
+          Reset
+        </Button>
+        <LinkButton size="sm" variant="ghost" icon="external" href={lichessAnalysisUrl(cur.fen)} target="_blank">
+          Lichess
+        </LinkButton>
+      </div>
+      {loadOpen && (
+        <div className="an-load">
+          <textarea
+            value={loadText}
+            onChange={(e) => setLoadText(e.target.value)}
+            placeholder={'Paste a FEN, e.g.\nr1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3\n\n…or a PGN / move list, e.g.\n1. e4 e5 2. Nf3 Nc6'}
+            rows={5}
+            spellCheck={false}
+            aria-label="FEN or PGN"
+          />
+          {loadErr && <p className="pz-msg bad">{loadErr}</p>}
+          <div className="btn-row">
+            <Button size="sm" variant="primary" onClick={load}>
+              Load
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setLoadOpen(false)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+
   return (
     <div className="page analysis">
       <div className="page-head compact">
@@ -315,6 +363,7 @@ export function AnalysisPage({ explorerFirst = false }: { explorerFirst?: boolea
               <Icon name="flip" />
             </button>
           </div>
+          <div className="an-tools-wrap desk">{tools}</div>
         </div>
 
         <div className="side-col">
@@ -343,52 +392,9 @@ export function AnalysisPage({ explorerFirst = false }: { explorerFirst?: boolea
                 </button>
               </div>
             )}
-            <div className="btn-row an-tools">
-              <Button size="sm" variant="ghost" icon="download" onClick={() => setLoadOpen((o) => !o)}>
-                Load FEN / PGN
-              </Button>
-              <Button size="sm" variant="ghost" icon="file" onClick={() => copy('fen')}>
-                Copy FEN
-              </Button>
-              <Button size="sm" variant="ghost" icon="list" onClick={() => copy('pgn')} disabled={!sans.length}>
-                Copy PGN
-              </Button>
-              {standardStart && (
-                <Button size="sm" variant="ghost" icon="plus" onClick={() => setAdding(true)} disabled={!sans.length}>
-                  Add to repertoire
-                </Button>
-              )}
-              <Button size="sm" variant="ghost" icon="retry" onClick={reset} disabled={!cur.parent && !root.current.children.length && standardStart}>
-                Reset
-              </Button>
-              <LinkButton size="sm" variant="ghost" icon="external" href={lichessAnalysisUrl(cur.fen)} target="_blank">
-                Lichess
-              </LinkButton>
-            </div>
-            {loadOpen && (
-              <div className="an-load">
-                <textarea
-                  value={loadText}
-                  onChange={(e) => setLoadText(e.target.value)}
-                  placeholder={'Paste a FEN, e.g.\nr1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3\n\n…or a PGN / move list, e.g.\n1. e4 e5 2. Nf3 Nc6'}
-                  rows={5}
-                  spellCheck={false}
-                  aria-label="FEN or PGN"
-                />
-                {loadErr && <p className="pz-msg bad">{loadErr}</p>}
-                <div className="btn-row">
-                  <Button size="sm" variant="primary" onClick={load}>
-                    Load
-                  </Button>
-                  <Button size="sm" variant="ghost" onClick={() => setLoadOpen(false)}>
-                    Cancel
-                  </Button>
-                </div>
-              </div>
-            )}
           </div>
 
-          <div className="card tight">
+          <div className="card tight an-explore">
             <Tabs
               value={tab}
               onChange={setTab}
@@ -408,6 +414,7 @@ export function AnalysisPage({ explorerFirst = false }: { explorerFirst?: boolea
               <ExplorerPanel fen={cur.fen} onPlay={play} title="Moves played here" />
             )}
           </div>
+          <div className="card tight an-tools-wrap mob">{tools}</div>
         </div>
       </div>
 

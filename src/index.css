@@ -6305,3 +6305,26 @@ cg-board square.hl-sel { background: rgba(20, 110, 190, 0.42); }
 .wc-score > span:not(.wc-tb) { align-items: center; }
 .classic-alt .explain-move { gap: 6px; font-family: inherit; font-weight: 650; font-size: 14px; }
 .classic-alt-line { margin: 4px 0; font-weight: 650; word-break: break-word; }
+
+/* Analysis board: on desktop the side column fits the screen so the engine / explorer stays in view
+   beside the board; the tools sit under the board. On phones the tools go last. */
+.an-tools-wrap.mob { display: none; }
+.an-tools-wrap.desk .an-tools { margin-top: 8px; }
+@media (min-width: 901px) {
+  .analysis .page-head.compact { margin-bottom: 10px; }
+  .analysis .page-head.compact h1 { font-size: 26px; margin: 0; }
+  .analysis .side-col {
+    position: sticky;
+    top: 68px;
+    max-height: calc(100vh - 84px);
+    min-height: min(560px, calc(100vh - 84px));
+    overflow-y: auto;
+  }
+  .analysis .an-card { flex: none; }
+  .analysis .an-moves { max-height: min(150px, 18vh); }
+  .analysis .an-explore { flex: 1 1 auto; min-height: 220px; overflow-y: auto; }
+}
+@media (max-width: 900px) {
+  .an-tools-wrap.desk { display: none; }
+  .an-tools-wrap.mob { display: block; }
+}
