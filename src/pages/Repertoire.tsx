@@ -6,7 +6,7 @@ import { ExplorerPanel } from '../components/ExplorerPanel';
 import { Button, EmptyState, Icon, LinkButton, Menu, Modal, SideBadge, Tag, toast } from '../components/ui';
 import { fenAfter, formatLine, lastMoveSquares, sideAtPly, sideName, tryMove, turnOf, type Side } from '../lib/chess';
 import { nameLine, positionName } from '../lib/libraryIndex';
-import { href, movesParam, navigate } from '../lib/router';
+import { href, movesParam, navigate, useRoute } from '../lib/router';
 import {
   addLine,
   allLines,
@@ -25,212 +25,356 @@ import {
   storedPrefix,
   trainKey,
   useStore,
+  type Mastery,
   type RepNode,
   type Repertoire,
 } from '../lib/store';
 
-const CLOSED_KEY = 'ot.repFolders.closed';
+type RepStats = { lines: number; moves: number; due: number; m: Record<Mastery, number> };
 
-function useClosedFolders() {
-  const [closed, setClosed] = useState<string[]>(() => {
-    try {
-      return JSON.parse(localStorage.getItem(CLOSED_KEY) || '[]');
-    } catch {
-      return [];
-    }
-  });
-  const toggle = (k: string) =>
-    setClosed((c) => {
-      const n = c.includes(k) ? c.filter((x) => x !== k) : [...c, k];
-      localStorage.setItem(CLOSED_KEY, JSON.stringify(n));
-      return n;
-    });
-  return [closed, toggle] as const;
-}
-
-function useDueCounts(reps: Repertoire[]) {
+function useRepStats(reps: Repertoire[]) {
   const training = useStore((s) => s.training);
   return useMemo(() => {
-    const m: Record<string, { lines: number; due: number }> = {};
+    const out: Record<string, RepStats> = {};
     for (const r of reps) {
       const ls = allLines(r.root);
-      m[r.id] = { lines: ls.length, due: ls.filter((l) => isDue(training[trainKey(r.id, l)])).length };
+      const m: Record<Mastery, number> = { known: 0, learning: 0, struggling: 0, new: 0 };
+      let due = 0;
+      for (const l of ls) {
+        const p = training[trainKey(r.id, l)];
+        m[mastery(p)]++;
+        if (isDue(p)) due++;
+      }
+      out[r.id] = { lines: ls.length, moves: countMoves(r.root), due, m };
     }
-    return m;
+    return out;
   }, [reps, training]);
+}
+
+const SEGS: Mastery[] = ['known', 'learning', 'struggling', 'new'];
+
+function MasteryBar({ m }: { m: Record<Mastery, number> }) {
+  const total = SEGS.reduce((a, k) => a + m[k], 0);
+  if (!total) return <div className="stackbar empty" />;
+  return (
+    <div className="stackbar" aria-label={SEGS.map((k) => `${MASTERY_LABEL[k]}: ${m[k]}`).join(', ')}>
+      {SEGS.map((k) => m[k] > 0 && <span key={k} className={`sb-seg m-${k}`} style={{ flexGrow: m[k] }} title={`${MASTERY_LABEL[k]}: ${m[k]}`} />)}
+    </div>
+  );
+}
+
+/** The first moves of the main line, e.g. "1.e4 e5 2.Nf3 Nc6". */
+function mainLine(root: RepNode, max = 6): string[] {
+  const out: string[] = [];
+  let n = root;
+  while (n.children[0] && out.length < max) {
+    n = n.children[0];
+    out.push(n.san);
+  }
+  return out;
 }
 
 export function RepertoirePage({ id }: { id?: string }) {
   const reps = useStore((s) => s.repertoires);
+  const route = useRoute();
   const [creating, setCreating] = useState<null | { side: Side; folder?: string }>(null);
   const [importing, setImporting] = useState(false);
-  const [sheet, setSheet] = useState(false);
-  const rep = reps.find((r) => r.id === id) ?? (id ? undefined : reps[0]);
-  useEffect(() => setSheet(false), [rep?.id]);
+  const rep = id ? reps.find((r) => r.id === id) : undefined;
+
+  if (id)
+    return (
+      <div className="page rep-page">
+        {rep ? (
+          <Builder key={rep.id} rep={rep} />
+        ) : (
+          <EmptyState icon="tree" title="Repertoire not found" action={<LinkButton href="#/repertoire">Show my repertoires</LinkButton>}>
+            It may have been deleted.
+          </EmptyState>
+        )}
+      </div>
+    );
+
+  const folderParam = route.query.get('folder') ?? '';
+  const [fSide, ...fRest] = folderParam.split('/');
+  const folder = fSide === 'w' || fSide === 'b' ? { side: fSide as Side, name: fRest.join('/') } : null;
 
   return (
-    <div className="page rep-page">
-      <div className="page-head compact">
+    <div className="page rep-page rep-home">
+      <div className="page-head">
         <div>
-          <h1>Repertoire</h1>
-          <p className="lead hide-mobile">Your opening choices, sorted into folders. Play moves on the board to add them.</p>
+          {folder ? (
+            <nav className="crumbs">
+              <a href="#/repertoire">Repertoire</a>
+              <Icon name="right" size={14} />
+              <span>{sideName(folder.side)}</span>
+              <Icon name="right" size={14} />
+              <span>{folder.name}</span>
+            </nav>
+          ) : null}
+          <h1>{folder ? folder.name : 'Repertoire'}</h1>
+          <p className="lead">
+            {folder
+              ? `A folder in your ${sideName(folder.side)} repertoires.`
+              : 'The openings you play, sorted into folders. Open a repertoire to see its moves on the board and add new ones.'}
+          </p>
         </div>
         <div className="btn-row">
           <Button icon="download" onClick={() => setImporting(true)}>
             Import PGN
           </Button>
-          <Button variant="primary" icon="plus" onClick={() => setCreating({ side: rep?.side ?? 'w' })}>
-            New
+          <Button variant="primary" icon="plus" onClick={() => setCreating(folder ? { side: folder.side, folder: folder.name } : { side: 'w' })}>
+            New repertoire
           </Button>
         </div>
       </div>
 
       {reps.length === 0 ? (
-        <EmptyState
-          icon="folder"
-          title="You don’t have a repertoire yet"
-          action={
-            <div className="btn-row center">
-              <Button variant="primary" icon="plus" onClick={() => setCreating({ side: 'w' })}>
-                Create a repertoire
-              </Button>
-              <LinkButton href="#/library" icon="book">
-                Start from the library
-              </LinkButton>
-            </div>
-          }
-        >
-          A repertoire is the set of moves you plan to play. Create one for White and one for Black, or add lines straight
-          from a lesson.
-        </EmptyState>
+        <RepWelcome onCreate={(side) => setCreating({ side })} />
+      ) : folder ? (
+        <FolderView side={folder.side} name={folder.name} reps={reps} onNew={() => setCreating({ side: folder.side, folder: folder.name })} />
       ) : (
-        <div className="rep-layout">
-          <aside className="rep-browser-col" aria-label="Your repertoires">
-            <RepBrowser reps={reps} current={rep?.id} onNew={(side, folder) => setCreating({ side, folder })} />
-          </aside>
-          <div className="rep-main">
-            {rep && (
-              <button className="rep-switcher" onClick={() => setSheet(true)} aria-label="Switch repertoire">
-                <Icon name="folder-open" size={18} />
-                <span className="rs-text">
-                  <span className="rs-path">
-                    {sideName(rep.side)}
-                    {rep.folder ? ` / ${rep.folder}` : ''}
-                  </span>
-                  <strong className="clamp-1">{rep.name}</strong>
-                </span>
-                <span className="rs-count">{reps.length}</span>
-                <Icon name="down" size={16} />
-              </button>
-            )}
-            {rep ? (
-              <Builder key={rep.id} rep={rep} />
-            ) : (
-              <EmptyState icon="tree" title="Repertoire not found" action={<LinkButton href="#/repertoire">Show my repertoires</LinkButton>}>
-                It may have been deleted.
-              </EmptyState>
-            )}
-          </div>
-        </div>
+        <Overview reps={reps} onNew={(side) => setCreating({ side })} />
       )}
 
-      {sheet && (
-        <Modal title="Your repertoires" onClose={() => setSheet(false)}>
-          <RepBrowser
-            reps={reps}
-            current={rep?.id}
-            onOpen={() => setSheet(false)}
-            onNew={(side, folder) => {
-              setSheet(false);
-              setCreating({ side, folder });
-            }}
-          />
-        </Modal>
-      )}
       {creating && <NewRepertoireDialog initial={creating} onClose={() => setCreating(null)} />}
       {importing && <PgnImportDialog mode="repertoire" onClose={() => setImporting(false)} />}
     </div>
   );
 }
 
-/** File-explorer style list: a White and a Black folder, optional sub-folders, repertoires as files. */
-function RepBrowser({ reps, current, onNew, onOpen }: { reps: Repertoire[]; current?: string; onNew: (side: Side, folder?: string) => void; onOpen?: () => void }) {
-  const [closed, toggle] = useClosedFolders();
-  const counts = useDueCounts(reps);
-  const file = (r: Repertoire) => {
-    const c = counts[r.id];
-    return (
-      <a key={r.id} href={`#/repertoire/${r.id}`} className={`rb-file ${current === r.id ? 'active' : ''}`} onClick={onOpen}>
-        <Icon name="file" size={16} />
-        <span className="rb-name">{r.name}</span>
-        {c.due > 0 && (
-          <span className="rb-due" title={`${c.due} line${c.due > 1 ? 's' : ''} due for review`}>
-            {c.due}
-          </span>
-        )}
-        <span className="rb-count" title={`${c.lines} lines`}>
-          {c.lines}
-        </span>
-      </a>
-    );
-  };
+function RepWelcome({ onCreate }: { onCreate: (side: Side) => void }) {
   return (
-    <div className="rep-browser">
+    <div className="card rep-welcome">
+      <h2 className="h3">Build your first repertoire</h2>
+      <p className="muted">A repertoire is the set of moves you plan to play. Most players keep one for White and one or two for Black.</p>
+      <ol className="steps-list">
+        <li>
+          <strong>Create a repertoire</strong> for White or Black – or add lines straight from any lesson.
+        </li>
+        <li>
+          <strong>Play the moves</strong> on the board for both sides, then press <em>Save line</em>.
+        </li>
+        <li>
+          <strong>Train</strong> it: you play your moves from memory, a few lines a day.
+        </li>
+      </ol>
+      <div className="btn-row">
+        <Button variant="primary" icon="plus" onClick={() => onCreate('w')}>
+          New White repertoire
+        </Button>
+        <Button icon="plus" onClick={() => onCreate('b')}>
+          New Black repertoire
+        </Button>
+        <LinkButton variant="ghost" href="#/library" icon="book">
+          Start from an opening lesson
+        </LinkButton>
+      </div>
+    </div>
+  );
+}
+
+function Overview({ reps, onNew }: { reps: Repertoire[]; onNew: (side: Side) => void }) {
+  const stats = useRepStats(reps);
+  const total = reps.reduce(
+    (a, r) => ({ lines: a.lines + stats[r.id].lines, due: a.due + stats[r.id].due }),
+    { lines: 0, due: 0 },
+  );
+  return (
+    <>
+      <div className="rep-summary card tight">
+        <div className="rsum-stats">
+          <div>
+            <span className="big-num">{reps.length}</span>
+            <span className="muted small"> repertoire{reps.length === 1 ? '' : 's'}</span>
+          </div>
+          <div>
+            <span className="big-num">{total.lines}</span>
+            <span className="muted small"> lines</span>
+          </div>
+          <div>
+            <span className={`big-num ${total.due ? 'due' : ''}`}>{total.due}</span>
+            <span className="muted small"> due for review</span>
+          </div>
+        </div>
+        {total.due > 0 && (
+          <LinkButton variant="primary" icon="target" href="#/train">
+            Train due lines
+          </LinkButton>
+        )}
+      </div>
+
+      <div className="rep-sides">
       {(['w', 'b'] as Side[]).map((side) => {
         const list = reps.filter((r) => r.side === side);
         const folders = [...new Set(list.map((r) => r.folder).filter((f): f is string => !!f))].sort((x, y) => x.localeCompare(y));
         const loose = list.filter((r) => !r.folder);
-        const open = !closed.includes(side);
-        const due = list.reduce((a, r) => a + counts[r.id].due, 0);
         return (
-          <div key={side} className="rb-group">
-            <button className="rb-folder top" onClick={() => toggle(side)} aria-expanded={open}>
-              <Icon name={open ? 'down' : 'right'} size={14} />
-              <span className={`rb-ficon side-${side}`}>
-                <Icon name={open ? 'folder-open' : 'folder'} size={18} />
-              </span>
-              <span className="rb-name">{sideName(side)}</span>
-              {!open && due > 0 && <span className="rb-due">{due}</span>}
-              <span className="rb-count">{list.length}</span>
-            </button>
-            {open && (
-              <div className="rb-children">
+          <section key={side} className="rep-side">
+            <div className="rep-side-head">
+              <h2 className="rep-side-title">
+                <span className={`rf-icon side-${side}`}>
+                  <Icon name="folder-open" size={20} />
+                </span>
+                {sideName(side)}
+                <span className="muted small">
+                  {list.length} repertoire{list.length === 1 ? '' : 's'}
+                </span>
+              </h2>
+              <Button size="sm" variant="ghost" icon="plus" onClick={() => onNew(side)}>
+                New
+              </Button>
+            </div>
+            {list.length === 0 ? (
+              <button className="rep-empty-tile" onClick={() => onNew(side)}>
+                <Icon name="plus" size={18} /> Create your first {sideName(side)} repertoire
+              </button>
+            ) : (
+              <div className="rep-grid one">
                 {folders.map((f) => {
-                  const k = `${side}/${f}`;
-                  const fo = !closed.includes(k);
                   const inside = list.filter((r) => r.folder === f);
+                  const lines = inside.reduce((a, r) => a + stats[r.id].lines, 0);
+                  const due = inside.reduce((a, r) => a + stats[r.id].due, 0);
                   return (
-                    <div key={k}>
-                      <button className="rb-folder" onClick={() => toggle(k)} aria-expanded={fo}>
-                        <Icon name={fo ? 'down' : 'right'} size={13} />
-                        <span className="rb-ficon">
-                          <Icon name={fo ? 'folder-open' : 'folder'} size={16} />
+                    <a key={f} className="rep-tile folder" href={href('/repertoire', { folder: `${side}/${f}` })}>
+                      <span className={`rf-icon big side-${side}`}>
+                        <Icon name="folder" size={26} />
+                      </span>
+                      <span className="rt-body">
+                        <span className="rt-name clamp-1">{f}</span>
+                        <span className="muted small">
+                          {inside.length} repertoire{inside.length === 1 ? '' : 's'} · {lines} lines
                         </span>
-                        <span className="rb-name">{f}</span>
-                        <span className="rb-count">{inside.length}</span>
-                      </button>
-                      {fo && (
-                        <div className="rb-children">
-                          {inside.map(file)}
-                          <button className="rb-file ghost" onClick={() => onNew(side, f)}>
-                            <Icon name="plus" size={15} /> New in {f}
-                          </button>
-                        </div>
-                      )}
-                    </div>
+                      </span>
+                      {due > 0 && <span className="rb-due">{due} due</span>}
+                      <Icon name="right" size={16} className="muted" />
+                    </a>
                   );
                 })}
-                {loose.map(file)}
-                <button className="rb-file ghost" onClick={() => onNew(side)}>
-                  <Icon name="plus" size={15} /> New {sideName(side)} repertoire
-                </button>
+                {loose.map((r) => (
+                  <RepTile key={r.id} rep={r} s={stats[r.id]} />
+                ))}
               </div>
             )}
-          </div>
+          </section>
         );
       })}
+      </div>
+    </>
+  );
+}
+
+function FolderView({ side, name, reps, onNew }: { side: Side; name: string; reps: Repertoire[]; onNew: () => void }) {
+  const inside = reps.filter((r) => r.side === side && r.folder === name);
+  const stats = useRepStats(inside);
+  return (
+    <>
+      {inside.length === 0 ? (
+        <EmptyState icon="folder" title="This folder is empty" action={<LinkButton href="#/repertoire">Back to all repertoires</LinkButton>}>
+          Move a repertoire here with its ⋯ menu, or create a new one.
+        </EmptyState>
+      ) : (
+        <div className="rep-grid">
+          {inside.map((r) => (
+            <RepTile key={r.id} rep={r} s={stats[r.id]} />
+          ))}
+          <button className="rep-empty-tile" onClick={onNew}>
+            <Icon name="plus" size={18} /> New repertoire in {name}
+          </button>
+        </div>
+      )}
+      <LinkButton variant="ghost" icon="left" href="#/repertoire">
+        All repertoires
+      </LinkButton>
+    </>
+  );
+}
+
+function RepTile({ rep, s }: { rep: Repertoire; s: RepStats }) {
+  const [renaming, setRenaming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const first = mainLine(rep.root);
+  return (
+    <div className="rep-tile card-tile">
+      <a className="rt-link" href={`#/repertoire/${rep.id}`} aria-label={`Open ${rep.name}`} />
+      <div className="rt-top">
+        <span className={`rf-icon side-${rep.side}`}>
+          <Icon name="file" size={18} />
+        </span>
+        <span className="rt-name clamp-1">{rep.name}</span>
+        {rep.example && <Tag tone="muted">Example</Tag>}
+        <span className="rt-actions">
+          <Menu
+            items={[
+              { label: 'Rename or move to folder', icon: 'folder', onClick: () => setRenaming(true) },
+              { label: 'Export PGN', icon: 'download', onClick: () => exportPgn(rep), disabled: !s.lines },
+              { label: 'Delete repertoire', icon: 'trash', danger: true, onClick: () => setDeleting(true) },
+            ]}
+          />
+        </span>
+      </div>
+      <span className="rt-moves mono clamp-1">{first.length ? formatLine(first, 0) + (s.moves > first.length ? ' …' : '') : 'No moves yet – open it to add some'}</span>
+      <div className="rt-bottom">
+        <div className="rt-progress">
+          <span className="small">
+            {s.lines} line{s.lines === 1 ? '' : 's'}
+            {s.due > 0 ? <strong className="rh-due"> · {s.due} to review</strong> : s.lines > 0 ? <span className="muted"> · all reviewed</span> : null}
+          </span>
+          <MasteryBar m={s.m} />
+        </div>
+        <span className="rt-actions">
+          {s.lines > 0 && (
+            <LinkButton size="sm" variant={s.due ? 'primary' : 'secondary'} icon="target" href={href('/train', { rep: rep.id })}>
+              Train
+            </LinkButton>
+          )}
+        </span>
+      </div>
+      {renaming && <RenameDialog rep={rep} onClose={() => setRenaming(false)} />}
+      {deleting && <DeleteRepDialog rep={rep} lines={s.lines} onClose={() => setDeleting(false)} />}
     </div>
   );
+}
+
+function DeleteRepDialog({ rep, lines, onClose }: { rep: Repertoire; lines: number; onClose: () => void }) {
+  return (
+    <Modal
+      title="Delete repertoire?"
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            variant="danger"
+            icon="trash"
+            onClick={() => {
+              deleteRepertoire(rep.id);
+              onClose();
+              toast(`Deleted “${rep.name}”`);
+              navigate('/repertoire');
+            }}
+          >
+            Delete repertoire
+          </Button>
+        </>
+      }
+    >
+      <p>
+        “{rep.name}” has {lines} lines. Deleting it also removes its training history. This can’t be undone – you may want to
+        export it as PGN first.
+      </p>
+    </Modal>
+  );
+}
+
+function exportPgn(rep: Repertoire) {
+  const blob = new Blob([toPgn(rep)], { type: 'application/x-chess-pgn' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${rep.name.replace(/[^\w\- ]+/g, '').trim() || 'repertoire'}.pgn`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 function FolderField({ side, value, onChange, id }: { side: Side; value: string; onChange: (v: string) => void; id: string }) {
@@ -440,14 +584,6 @@ function Builder({ rep }: { rep: Repertoire }) {
     toast('Move deleted');
   };
 
-  const exportPgn = () => {
-    const blob = new Blob([toPgn(rep)], { type: 'application/x-chess-pgn' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `${rep.name.replace(/[^\w\- ]+/g, '').trim() || 'repertoire'}.pgn`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  };
 
   const selectPath = (p: string[]) => {
     // Extend the selection along the main line so the move list shows context.
@@ -466,7 +602,7 @@ function Builder({ rep }: { rep: Repertoire }) {
 
   const due = lines.filter((l) => isDue(training[trainKey(rep.id, l)])).length;
   const TABS: [typeof tab, string][] = [
-    ['moves', 'Moves'],
+    ['moves', 'Next moves'],
     ['lines', `Lines ${lines.length}`],
     ['explorer', 'Explorer'],
     ['tree', 'Tree'],
@@ -474,6 +610,19 @@ function Builder({ rep }: { rep: Repertoire }) {
 
   return (
     <>
+      <nav className="crumbs">
+        <a href="#/repertoire">Repertoire</a>
+        <Icon name="right" size={14} />
+        {rep.folder ? (
+          <a href={href('/repertoire', { folder: `${rep.side}/${rep.folder}` })}>
+            {sideName(rep.side)} / {rep.folder}
+          </a>
+        ) : (
+          <span>{sideName(rep.side)}</span>
+        )}
+        <Icon name="right" size={14} />
+        <span className="clamp-1">{rep.name}</span>
+      </nav>
       <div className="rep-header card tight">
         <span className={`rh-icon side-${rep.side}`}>
           <Icon name="file" size={22} />
@@ -503,12 +652,26 @@ function Builder({ rep }: { rep: Repertoire }) {
           <Menu
             items={[
               { label: 'Rename or move to folder', icon: 'folder', onClick: () => setRenaming(true) },
-              { label: 'Export PGN', icon: 'download', onClick: exportPgn, disabled: empty },
+              { label: 'Export PGN', icon: 'download', onClick: () => exportPgn(rep), disabled: empty },
               { label: 'Delete repertoire', icon: 'trash', danger: true, onClick: () => setConfirmDelete('rep') },
             ]}
           />
         </div>
       </div>
+
+      {empty && (
+        <div className="rep-start">
+          <Icon name="bulb" size={18} />
+          <div>
+            <strong>How to fill this repertoire</strong>
+            <ol>
+              <li>Play the moves on the board – yours and the replies you expect.</li>
+              <li>Press <strong>Save line</strong>. Unsaved moves are shown dashed.</li>
+              <li>Go back to any move and play a different reply to add a branch. Not sure what to play? Open the <strong>Explorer</strong> tab.</li>
+            </ol>
+          </div>
+        </div>
+      )}
 
       <div className="board-layout">
         <div className="board-col">
@@ -591,24 +754,35 @@ function Builder({ rep }: { rep: Repertoire }) {
                     </p>
                   ) : (
                     <>
+                      <div className="small strong rep-next-title">
+                        {yourTurn
+                          ? children.length > 1
+                            ? `Your ${children.length} moves here`
+                            : 'Your move here'
+                          : children.length > 1
+                            ? `${children.length} opponent replies you’ve prepared`
+                            : 'The opponent reply you’ve prepared'}
+                      </div>
                       <div className="chips">
                         {children.map((c, i) => (
                           <span key={c.san} className="chip-group">
-                            <button className="chip strong" onClick={() => play(c.san)}>
+                            <button className="chip strong" onClick={() => play(c.san)} title="Play this move on the board">
                               {c.san}
-                              {i === 0 && children.length > 1 && <span className="muted small"> main</span>}
+                              {i === 0 && children.length > 1 && <span className="muted small"> · main line</span>}
                             </button>
                             {i > 0 && (
-                              <button className="chip ghost" title="Make this the main line" onClick={() => promoteBranch(rep.id, [...shown, c.san])}>
-                                <Icon name="up" size={13} />
+                              <button className="chip ghost small" title="Show this move first everywhere" onClick={() => promoteBranch(rep.id, [...shown, c.san])}>
+                                Make main
                               </button>
                             )}
                           </span>
                         ))}
                       </div>
-                      {yourTurn && children.length > 1 && (
-                        <p className="muted small">You have {children.length} moves here. Training accepts any of them.</p>
-                      )}
+                      <p className="muted small">
+                        {yourTurn && children.length > 1
+                          ? 'Training accepts any of them. Click one to follow it, or play a new move on the board to add it.'
+                          : 'Click a move to follow it, or play a different move on the board to add a new branch.'}
+                      </p>
                     </>
                   )}
                   {currentNode && (
@@ -682,36 +856,7 @@ function Builder({ rep }: { rep: Repertoire }) {
           </p>
         </Modal>
       )}
-      {confirmDelete === 'rep' && (
-        <Modal
-          title="Delete repertoire?"
-          onClose={() => setConfirmDelete(null)}
-          footer={
-            <>
-              <Button variant="ghost" onClick={() => setConfirmDelete(null)}>
-                Cancel
-              </Button>
-              <Button
-                variant="danger"
-                icon="trash"
-                onClick={() => {
-                  deleteRepertoire(rep.id);
-                  setConfirmDelete(null);
-                  toast(`Deleted “${rep.name}”`);
-                  navigate('/repertoire');
-                }}
-              >
-                Delete repertoire
-              </Button>
-            </>
-          }
-        >
-          <p>
-            “{rep.name}” has {lines.length} lines. Deleting it also removes its training history. This can’t be undone – you
-            may want to export it as PGN first.
-          </p>
-        </Modal>
-      )}
+      {confirmDelete === 'rep' && <DeleteRepDialog rep={rep} lines={lines.length} onClose={() => setConfirmDelete(null)} />}
     </>
   );
 }

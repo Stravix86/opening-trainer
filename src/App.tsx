@@ -18,13 +18,13 @@ import { EndgamesPage } from './pages/Endgames';
 import { isDue, allLines, trainKey, useStore } from './lib/store';
 
 const NAV = [
-  { path: 'library', label: 'Library', icon: 'book' },
-  { path: 'discover', label: 'Styles', icon: 'star' },
-  { path: 'traps', label: 'Traps', icon: 'alert' },
-  { path: 'endgames', label: 'Endgames', icon: 'flag' },
-  { path: 'masters', label: 'Masters', icon: 'crown' },
-  { path: 'repertoire', label: 'Repertoire', icon: 'tree' },
-  { path: 'train', label: 'Train', icon: 'target' },
+  { path: 'library', label: 'Library', icon: 'book', text: 'All openings, each with a guided lesson' },
+  { path: 'discover', label: 'Styles', icon: 'star', text: 'Find openings that suit how you like to play' },
+  { path: 'traps', label: 'Traps', icon: 'alert', text: 'Famous traps to use and to avoid' },
+  { path: 'endgames', label: 'Endgames', icon: 'flag', text: 'Essential endgames, step by step' },
+  { path: 'masters', label: 'Masters', icon: 'crown', text: 'Openings played by famous players' },
+  { path: 'repertoire', label: 'Repertoire', icon: 'tree', text: 'Your own openings, saved in folders' },
+  { path: 'train', label: 'Train', icon: 'target', text: 'Practise your saved lines from memory' },
 ];
 const MORE = [
   { path: 'games', label: 'My games', icon: 'chart', text: 'Find your weak openings' },
@@ -95,7 +95,7 @@ function MobileMore({ active }: { active: boolean }) {
     window.addEventListener('hashchange', close);
     return () => window.removeEventListener('hashchange', close);
   }, []);
-  const items = [...NAV.filter((n) => !MOBILE_TABS.some((t) => t.path === n.path)).map((n) => ({ ...n, text: '' })), ...MORE];
+  const items = [...NAV.filter((n) => !MOBILE_TABS.some((t) => t.path === n.path)), ...MORE];
   return (
     <>
       <button className={active ? 'active' : ''} onClick={() => setOpen(true)} aria-haspopup="dialog">
@@ -113,7 +113,10 @@ function MobileMore({ active }: { active: boolean }) {
             {items.map((m) => (
               <a key={m.path} href={`#/${m.path}`} className="sheet-item">
                 <Icon name={m.icon} size={20} />
-                <span>{m.label}</span>
+                <span className="si-text">
+                  <span>{m.label}</span>
+                  {m.text && <span className="si-sub">{m.text}</span>}
+                </span>
               </a>
             ))}
           </div>
@@ -230,7 +233,7 @@ export default function App() {
         </a>
         <nav className="nav" aria-label="Main">
           {NAV.map((n) => (
-            <a key={n.path} href={`#/${n.path}`} className={activeNav === n.path ? 'active' : ''}>
+            <a key={n.path} href={`#/${n.path}`} className={activeNav === n.path ? 'active' : ''} title={n.text}>
               <Icon name={n.icon} size={17} />
               <span>{n.label}</span>
               {n.path === 'train' && due > 0 && <span className="badge">{due}</span>}
