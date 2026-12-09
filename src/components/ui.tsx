@@ -22,6 +22,7 @@ const P: Record<string, string> = {
   play: 'M7 4l13 8-13 8z',
   retry: 'M4 4v6h6M20 20v-6h-6M5 15a7 7 0 0 0 12.5 2M19 9A7 7 0 0 0 6.5 7',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-5-5',
+  sliders: 'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4',
   external: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',
   edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
   eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
@@ -383,5 +384,70 @@ export function Menu({ items, label = 'More actions', icon = 'dots' }: { items: 
         </div>
       )}
     </div>
+  );
+}
+
+/* ---------------- collapsible section ---------------- */
+const FOLD_KEY = 'ot.folds';
+function readFolds(): Record<string, boolean> {
+  try {
+    return JSON.parse(localStorage.getItem(FOLD_KEY) || '{}');
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * A card whose body folds away behind its title. Remembers open/closed per `id`
+ * (in localStorage) so the page looks the way the learner left it.
+ */
+export function Section({
+  id,
+  title,
+  icon,
+  summary,
+  defaultOpen = false,
+  actions,
+  children,
+  className = '',
+}: {
+  id: string;
+  title: ReactNode;
+  icon?: string;
+  /** Short text shown next to the title – handy when folded (e.g. "4 chapters"). */
+  summary?: ReactNode;
+  defaultOpen?: boolean;
+  /** Extra controls in the header (not part of the toggle). */
+  actions?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
+  const [open, setOpen] = useState<boolean>(() => readFolds()[id] ?? defaultOpen);
+  const toggle = () => {
+    const n = !open;
+    setOpen(n);
+    try {
+      localStorage.setItem(FOLD_KEY, JSON.stringify({ ...readFolds(), [id]: n }));
+    } catch {
+      /* ignore */
+    }
+  };
+  return (
+    <section className={`card fold ${open ? 'open' : ''} ${className}`}>
+      <div className="fold-head">
+        <button className="fold-toggle" onClick={toggle} aria-expanded={open}>
+          {icon && (
+            <span className="fold-icon">
+              <Icon name={icon} size={18} />
+            </span>
+          )}
+          <span className="fold-title">{title}</span>
+          {summary && <span className="fold-summary">{summary}</span>}
+          <Icon name="down" size={18} className="fold-chev" />
+        </button>
+        {actions && <div className="fold-actions">{actions}</div>}
+      </div>
+      {open && <div className="fold-body">{children}</div>}
+    </section>
   );
 }
