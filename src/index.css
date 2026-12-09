@@ -5677,3 +5677,80 @@ main > .page { animation: pageIn 0.18s ease-out; }
   body.focus .study-page .side-col > * { order: 4; }
   body.focus .study-page .study-bubble .study-comment { max-height: 30svh; overflow-y: auto; }
 }
+
+/* ---------- Lesson: main ideas at the end of a line ---------- */
+.ideas {
+  margin: 2px 0 12px;
+  padding: 10px 10px 8px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  animation: pageIn 0.25s ease both;
+}
+.ideas-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 2px 6px;
+  flex-wrap: wrap;
+}
+.ideas-head strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.seg.seg-sm button {
+  padding: 4px 10px;
+  font-size: 13px;
+}
+.ideas-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.idea {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  padding: 6px;
+  border-radius: 8px;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: background 0.15s, opacity 0.15s, box-shadow 0.15s;
+}
+.idea:hover {
+  background: var(--surface);
+}
+.idea.active {
+  background: var(--surface);
+  box-shadow: 0 0 0 1.5px var(--accent);
+}
+.idea.dim {
+  opacity: 0.55;
+}
+.idea-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  margin-top: 5px;
+}
+.idea-dot.c0 { background: #2e9a35; }
+.idea-dot.c1 { background: #2f62c9; }
+.idea-dot.c2 { background: #e68f00; }
+.idea-dot.none { background: transparent; box-shadow: inset 0 0 0 1.5px var(--border); }
+.ideas-foot {
+  margin: 6px 2px 0;
+}
+@media (max-width: 640px) {
+  .idea { font-size: 13.5px; padding: 5px 6px; }
+}
