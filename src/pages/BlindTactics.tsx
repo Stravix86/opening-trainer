@@ -14,10 +14,24 @@ import { useStore } from '../lib/store';
  * by tapping squares on the old board (or typing the move).
  */
 
-const DEPTHS = [1, 3, 5] as const;
+const DEPTHS = [1, 3, 5, 7] as const;
 type Depth = (typeof DEPTHS)[number];
 const DEPTH_KEY = 'ot.pz.blind.depth';
 const STATS_KEY = 'ot.pz.blind';
+const LEVEL_KEY = 'ot.pz.blind.level';
+/** How hard the puzzles are, relative to your puzzle rating. */
+const LEVELS = [
+  { id: 'easy', label: 'Easy', offset: -400 },
+  { id: 'medium', label: 'Medium', offset: -100 },
+  { id: 'hard', label: 'Hard', offset: 250 },
+  { id: 'expert', label: 'Expert', offset: 550 },
+  { id: 'master', label: 'Master', offset: 850 },
+] as const;
+type Level = (typeof LEVELS)[number]['id'];
+const readLevel = (): Level => {
+  const v = localStorage.getItem(LEVEL_KEY);
+  return LEVELS.some((l) => l.id === v) ? (v as Level) : 'medium';
+};
 interface BlindStats {
   tried: number;
   solved: number;
@@ -37,18 +51,24 @@ const readStats = (): BlindStats => {
   }
 };
 
+/** The puzzle rating to aim for at a level: your puzzle rating moved up or down. */
+function blindTarget(rating: number, level: Level): number {
+  const off = LEVELS.find((l) => l.id === level)!.offset;
+  return Math.round(Math.min(2900, Math.max(800, rating + off)) / 50) * 50;
+}
+
 export function BlindTacticsPage() {
   const { list, error } = usePuzzles();
   const rating = useStore((s) => s.puzzles.rating);
   const [depth, setDepthState] = useState<Depth>(readDepth);
+  const [level, setLevelState] = useState<Level>(readLevel);
   const [cur, setCur] = useState<Puzzle | null>(null);
   const [stats, setStats] = useState<BlindStats>(readStats);
   const seen = useRef(new Set<string>());
 
   const next = () => {
     if (!list) return;
-    // Visualising is hard: aim a little below the normal puzzle rating, lower for longer lines.
-    const target = Math.max(700, rating - 150 * ((depth + 1) / 2));
+    const target = blindTarget(rating, level);
     const p = pickPuzzle(list, { target, minMoves: (depth + 1) / 2, avoid: seen.current });
     if (p) seen.current.add(p.id);
     setCur(p);
@@ -57,7 +77,7 @@ export function BlindTacticsPage() {
   useEffect(() => {
     if (list) next();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [list, depth]);
+  }, [list, depth, level]);
 
   const onDone = (ok: boolean) => {
     setStats((s) => {
@@ -82,6 +102,25 @@ export function BlindTacticsPage() {
         {stats.streak > 0 && <span className="muted"> · streak {stats.streak}</span>}
       </span>
       <span className="grow" />
+      <label className="blind-level">
+        <span className="muted small">Level</span>
+        <select
+          className="select select-sm"
+          value={level}
+          onChange={(e) => {
+            const v = e.target.value as Level;
+            localStorage.setItem(LEVEL_KEY, v);
+            setLevelState(v);
+          }}
+          title={`Puzzles around ${blindTarget(rating, level)}`}
+        >
+          {LEVELS.map((l) => (
+            <option key={l.id} value={l.id}>
+              {l.label} (~{blindTarget(rating, l.id)})
+            </option>
+          ))}
+        </select>
+      </label>
       <span className="muted small nowrap">
         <span className="blind-depth-label">Moves to picture</span>
         <span className="blind-depth-short">Moves</span>
@@ -120,7 +159,7 @@ export function BlindTacticsPage() {
         <div className="blind-wait">{list && cur === null ? 'No puzzles left at this length – try another one.' : <Spinner />}</div>
       </div>
     );
-  return <BlindPlayer key={`${cur.id}:${depth}`} puzzle={cur} depth={depth} header={header} onDone={onDone} onNext={next} />;
+  return <BlindPlayer key={`${cur.id}:${depth}:${level}`} puzzle={cur} depth={depth} header={header} onDone={onDone} onNext={next} />;
 }
 
 function BlindPlayer({ puzzle, depth, header, onDone, onNext }: { puzzle: Puzzle; depth: Depth; header: React.ReactNode; onDone: (ok: boolean) => void; onNext: () => void }) {
