@@ -3833,3 +3833,110 @@ details summary {
     height: 56px !important;
   }
 }
+
+/* ---------- board coordinates (must beat chessground.base.css, which loads later) ---------- */
+.board cg-container coords {
+  position: absolute;
+  display: flex;
+  pointer-events: none;
+  user-select: none;
+  opacity: 1;
+  z-index: 3;
+  font-family: var(--font);
+  font-weight: 700;
+  font-size: clamp(8px, 1.6vw, 11px);
+  line-height: 1;
+}
+.board cg-container coords coord {
+  flex: 1 1 0;
+  transform: none;
+}
+/* ranks: inside the board on the right-hand file, top-right of each square */
+.board cg-container coords.ranks {
+  left: auto;
+  right: 0;
+  top: 0;
+  bottom: auto;
+  width: 12.5%;
+  height: 100%;
+  flex-flow: column-reverse;
+  align-items: stretch;
+  text-align: right;
+}
+.board cg-container coords.ranks.black {
+  flex-flow: column;
+}
+.board cg-container coords.ranks coord {
+  padding: 3px 3px 0 0;
+}
+/* files: inside the board on the bottom rank, bottom-left of each square */
+.board cg-container coords.files {
+  left: 0;
+  right: auto;
+  bottom: 0;
+  top: auto;
+  width: 100%;
+  height: auto;
+  flex-flow: row;
+  text-transform: none;
+  text-align: left;
+}
+.board cg-container coords.files.black {
+  flex-flow: row-reverse;
+}
+.board cg-container coords.files coord {
+  padding: 0 0 2px 3px;
+}
+/* chessground marks each label with the colour of the square under it */
+.board cg-container coords coord.coord-light {
+  color: #b58863 !important;
+}
+.board cg-container coords coord.coord-dark {
+  color: #f0d9b5 !important;
+}
+
+/* ---------- repertoire header on phones ---------- */
+@media (max-width: 720px) {
+  .rep-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .rep-header .btn-row {
+    justify-content: flex-start;
+  }
+  .rep-header .h3 {
+    font-size: 18px;
+  }
+}
+.style-overview > *,
+.overview-item > * {
+  min-width: 0;
+}
+.overview-head > :first-child + * {
+  min-width: 0;
+  flex: 1;
+}
+@media (max-width: 720px) {
+  .grid.cols-4.mastery-cards {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .mastery-card {
+    padding: 10px 12px;
+  }
+}
+.board cg-container coords {
+  font-size: clamp(9px, 1.8vw, 11px);
+}
+/* this board: light #f0d9b5, dark ≈ #c0ae91 – pick label colours that read on both */
+.board cg-container coords coord.coord-light {
+  color: #8a6d4b !important;
+}
+.board cg-container coords coord.coord-dark {
+  color: #5f4a33 !important;
+}
+.board cg-container coords.ranks coord,
+.board cg-container coords.files coord {
+  transform: none;
+}
