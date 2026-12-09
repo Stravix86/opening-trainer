@@ -15,6 +15,7 @@ import { MastersPage, MyGamesPage } from './pages/Games';
 import { DiscoverPage } from './pages/Discover';
 import { QuizPage } from './pages/Quiz';
 import { TrapsPage } from './pages/Traps';
+import { ClassicsPage } from './pages/Classics';
 import { EndgamesPage } from './pages/Endgames';
 import { PuzzlesPage } from './pages/Puzzles';
 import { SettingsPage } from './pages/Settings';
@@ -31,6 +32,7 @@ const NAV = [
   { path: 'train', label: 'Train', icon: 'target', text: 'Practise your saved lines from memory' },
 ];
 const MORE = [
+  { path: 'classics', label: 'Classic games', icon: 'king', text: 'Famous games with notes – replay them or guess the moves' },
   { path: 'courses', label: 'Free courses', icon: 'file', text: 'Free opening studies by titled players' },
   { path: 'games', label: 'My games', icon: 'chart', text: 'Find your weak openings' },
   { path: 'analysis', label: 'Analysis board', icon: 'compass', text: 'Engine, opening explorer, side lines' },
@@ -193,6 +195,7 @@ export default function App() {
       discover: 'Opening styles',
       quiz: 'Opening quiz',
       traps: 'Opening traps',
+      classics: 'Classic games',
       endgames: 'Endgames',
       puzzles: 'Puzzles',
     };
@@ -257,6 +260,9 @@ export default function App() {
       break;
     case 'traps':
       page = <TrapsPage id={route.parts[1]} />;
+      break;
+    case 'classics':
+      page = <ClassicsPage id={route.parts[1]} />;
       break;
     case 'quiz':
       page = <QuizPage />;

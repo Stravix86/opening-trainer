@@ -6232,3 +6232,14 @@ cg-board square.hl-sel { background: rgba(20, 110, 190, 0.42); }
 .quiz-tells { text-align: left; margin: 12px 0 4px; padding: 12px 14px; border-radius: 12px; background: var(--accent-soft); font-size: 14px; }
 .quiz-tells ul { margin: 6px 0 0; padding-left: 18px; }
 .quiz-tells li + li { margin-top: 4px; }
+
+/* Classic games */
+.classic-players { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.classic-best { position: absolute; top: 8px; right: 10px; font-size: 11px; font-weight: 700; color: var(--accent-text); }
+.classic-brill { background: color-mix(in srgb, #3aa0ff 18%, transparent); color: #3aa0ff; font-weight: 800; }
+.classic-row { margin-top: 10px; }
+.classic-score { display: block; margin-top: 6px; }
+.classic-page .prompt { flex-wrap: wrap; }
+.mv.brill { color: #3aa0ff; font-weight: 750; }
+.mv.noted { text-decoration: underline dotted; text-underline-offset: 3px; }
+.pause-glyph { font-size: 12px; letter-spacing: -2px; }
