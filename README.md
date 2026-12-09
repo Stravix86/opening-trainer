@@ -96,8 +96,12 @@ lines with best-move arrows, the opening explorer (masters / Lichess), FEN and P
 
 ## Sounds
 
-`src/lib/sound.ts` plays recorded wood-on-wood knocks for moves, captures, castling and check (from Kenney's
-[Impact Sounds](https://kenney.nl/assets/impact-sounds), CC0, trimmed into `public/sounds/`), triggered by the board
+`src/lib/sound.ts` plays recordings of real chess pieces for moves, captures, castling and check: pieces landing on a
+wooden board, and pieces knocking into each other for captures (Amatsuuu's
+[chess foley](https://freesound.org/people/Amatsuuu/sounds/629181/) and
+[piece hits](https://freesound.org/people/Amatsuuu/sounds/629182/) on Freesound, CC0, cut into single takes in
+`public/sounds/`; the soft "wrong answer" knock is from Kenney's [Impact Sounds](https://kenney.nl/assets/impact-sounds),
+CC0). They are triggered by the board
 itself whenever its position changes by one move, plus a few plain synthesised tones for correct moves, solved puzzles
 and finished lessons. Sound, volume and the two groups can be switched in Settings.
 

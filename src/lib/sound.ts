@@ -1,6 +1,7 @@
 /**
- * Sounds. Board sounds are recordings of wood on wood (Kenney "Impact Sounds", CC0),
- * with a few takes of each so repeated moves don't sound mechanical. Feedback sounds
+ * Sounds. Board sounds are recordings of real chess pieces (Amatsuuu on Freesound, CC0):
+ * pieces landing on a wooden board for moves and check, and pieces knocking into each
+ * other for captures, with several takes of each so repeated moves don't sound mechanical. Feedback sounds
  * are kept deliberately plain: one soft tone, never a tune.
  */
 import { getSettings } from './settings';
@@ -10,7 +11,7 @@ export type FeedbackSound = 'correct' | 'wrong' | 'complete' | 'solved' | 'faile
 export type Sound = BoardSound | FeedbackSound;
 
 const BOARD = new Set<Sound>(['move', 'capture', 'castle', 'check', 'promote']);
-const SAMPLES = { move: 5, capture: 5, check: 4, miss: 3 } as const;
+const SAMPLES = { move: 7, capture: 6, check: 4, miss: 3 } as const;
 type SampleSet = keyof typeof SAMPLES;
 
 let ctx: AudioContext | null = null;
@@ -173,7 +174,8 @@ const RECIPES: Record<Sound, (t: number) => void> = {
     sample('move', t + 0.11, 0.85);
   },
   check: (t) => sample('check', t),
-  promote: (t) => sample('capture', t, 0.9),
+  // The new queen is put down firmly.
+  promote: (t) => sample('check', t, 0.95),
   // A quiet, short tick of a tone – confirmation, not celebration.
   correct: (t) => tone(t + 0.05, 1318.5, { gain: 0.07, decay: 0.16, octave: 0.05, wet: false }),
   // A muffled knock, like a piece put back down.

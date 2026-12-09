@@ -348,7 +348,7 @@ export function SettingsPage() {
         </a>
       </div>
       <p className="muted xsmall set-credits">
-        Piece sets: {PIECE_SETS.map((p) => `${p.label} by ${p.credit} (${p.license})`).join(' · ')}. All from the Lichess project. Board sounds: Kenney (CC0).
+        Piece sets: {PIECE_SETS.map((p) => `${p.label} by ${p.credit} (${p.license})`).join(' · ')}. All from the Lichess project. Board sounds: Amatsuuu on Freesound (CC0); answer knock: Kenney (CC0).
       </p>
     </div>
   );
