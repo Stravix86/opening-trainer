@@ -3,97 +3,189 @@ import { Button, Icon, LinkButton } from '../components/ui';
 import { allEntries, SLOT_LABEL, slotOf, STYLES, styleInfo, type Entry, type Slot } from '../data/styles';
 import type { StyleId } from '../data/types';
 import { EntryCard } from './Discover';
+import { Board } from '../components/Board';
+import { fenAfter, formatLine, lastMoveSquares } from '../lib/chess';
 
 /* Adapted from the Chess Mangrove League personality and opening quizzes. */
 
 type Key = StyleId | 'theory';
 interface Option {
   label: string;
+  /** A short line under the label – neutral, so no answer looks "right". */
+  sub?: string;
   adds: Partial<Record<Key, number>>;
 }
 interface Question {
   q: string;
+  /** say = how you describe yourself; do = what you actually choose; info = background. */
+  kind: 'say' | 'do' | 'info';
+  /** Optional position: the board shows it after these moves. */
+  moves?: string;
+  side?: 'w' | 'b';
+  note?: string;
   options: Option[];
 }
 
+/*
+ * Two kinds of question on purpose. "say" questions ask how you see yourself; "do" questions
+ * put you in a position or a dilemma where every option is reasonable. The result compares the
+ * two – what people choose often says more than how they describe themselves.
+ */
 const QUESTIONS: Question[] = [
   {
-    q: 'How do you like the game to start?',
+    q: 'Be honest: how do you want your games to feel?',
+    kind: 'say',
     options: [
-      { label: 'Open and sharp – pieces flying', adds: { aggressive: 2, tactical: 1 } },
-      { label: 'Calm – build first, fight later', adds: { solid: 2, positional: 1 } },
-      { label: 'The same set-up every game', adds: { system: 2 } },
+      { label: 'Like a knife fight', sub: 'Sharp from the first moves', adds: { aggressive: 2, tactical: 1 } },
+      { label: 'Like a slow squeeze', sub: 'Pressure that builds until something gives', adds: { positional: 2, solid: 1 } },
+      { label: 'Like home', sub: 'Familiar structures, familiar plans', adds: { system: 2 } },
+      { label: 'Like a puzzle they’ve never seen', sub: 'Get them thinking early', adds: { rare: 2, risky: 1 } },
     ],
   },
   {
-    q: 'Would you give a pawn for a fast attack?',
+    q: 'White to play. Black has just given check. All four moves are playable – which do you choose?',
+    kind: 'do',
+    moves: 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d4 exd4 cxd4 Bb4+',
+    side: 'w',
     options: [
-      { label: 'Yes, happily', adds: { gambit: 3, aggressive: 1 } },
-      { label: 'Only if it’s clearly worth it', adds: { dynamic: 2 } },
-      { label: 'No – I keep my pawns', adds: { solid: 2 } },
+      { label: 'Bd2', sub: 'Block, trade bishops, keep the big centre', adds: { solid: 2, positional: 1 } },
+      { label: 'Nc3', sub: 'Allow ...Nxe4 and play for the initiative', adds: { gambit: 2, tactical: 2, theory: 1 } },
+      { label: 'Nbd2', sub: 'Block with the knight and keep everything on', adds: { positional: 1, system: 1 } },
+      { label: 'Kf1', sub: 'Step aside – no trades, no gambit', adds: { risky: 2, rare: 2 } },
     ],
   },
   {
-    q: 'How much opening theory are you happy to learn?',
+    q: 'You’re White against the Najdorf. Pick your sixth move.',
+    kind: 'do',
+    moves: 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6',
+    side: 'w',
     options: [
-      { label: 'Lots – I enjoy knowing the lines', adds: { theory: 2 } },
-      { label: 'Some – the main ideas', adds: {} },
-      { label: 'As little as possible', adds: { system: 2, theory: -2 } },
+      { label: 'Be3', sub: 'Then f3, Qd2 and castle long', adds: { aggressive: 2, tactical: 1, theory: 1 } },
+      { label: 'Be2', sub: 'Then castle short and manoeuvre', adds: { positional: 2, solid: 1 } },
+      { label: 'Bg5', sub: 'Pin the knight and go straight into the main line', adds: { tactical: 2, theory: 2, risky: 1 } },
+      { label: 'h3', sub: 'A quiet move that leaves Black’s preparation behind', adds: { rare: 2, system: 1, theory: -1 } },
     ],
   },
   {
-    q: 'As Black, you’d rather…',
+    q: 'The engine shows two moves. A keeps a small edge (+0.3) in a quiet position. B is slightly worse (−0.2) but both kings get exposed and the game turns wild. Equal time, rated game.',
+    kind: 'do',
     options: [
-      { label: 'Unbalance the game and play for a win', adds: { dynamic: 2, risky: 1 } },
-      { label: 'Equalise safely, then outplay them', adds: { solid: 2, positional: 1 } },
-      { label: 'Hit back in the centre straight away', adds: { tactical: 1, dynamic: 1 } },
+      { label: 'A, every time', sub: 'An edge is an edge', adds: { solid: 2, positional: 1 } },
+      { label: 'B', sub: 'The engine isn’t the one sitting opposite me', adds: { dynamic: 2, risky: 2 } },
+      { label: 'It depends who I’m playing', sub: 'A against stronger, B against weaker', adds: { dynamic: 1, tactical: 1 } },
     ],
   },
   {
-    q: 'Which middlegame do you enjoy most?',
+    q: 'Your opponent opens 1.d4 d5 2.c4 and waits. You’re Black.',
+    kind: 'do',
+    moves: 'd4 d5 c4',
+    side: 'b',
     options: [
-      { label: 'Kings castled on opposite sides, both attacking', adds: { aggressive: 2, tactical: 1 } },
-      { label: 'A slow squeeze with a better pawn structure', adds: { positional: 2 } },
-      { label: 'A familiar plan I know by heart', adds: { system: 2 } },
+      { label: '...e6', sub: 'Hold d5 with a pawn chain', adds: { solid: 2, positional: 1 } },
+      { label: '...c6', sub: 'Hold d5 and keep the light bishop free', adds: { solid: 1, positional: 2 } },
+      { label: '...dxc4', sub: 'Take the pawn now, hit the centre later', adds: { dynamic: 2, theory: 1 } },
+      { label: '...e5', sub: 'Give a pawn back at once', adds: { gambit: 2, risky: 1, rare: 1 } },
+      { label: '...Nc6', sub: 'Pieces before pawns', adds: { rare: 2, dynamic: 1 } },
     ],
   },
   {
-    q: 'You sense a sacrifice. You can’t calculate it to the end, but it feels right. You…',
+    q: 'You have 40 seconds. Your opponent has 4 minutes. Your position is slightly worse but complicated.',
+    kind: 'do',
     options: [
-      { label: 'Keep calculating – I only play it if it works', adds: { tactical: 2 } },
-      { label: 'Play it. Some things you have to trust', adds: { risky: 2, gambit: 1 } },
-      { label: 'Play a quiet move that keeps the idea for later', adds: { positional: 2 } },
-      { label: 'Skip it and keep the small, safe edge', adds: { solid: 2 } },
+      { label: 'Trade pieces and try to hold', adds: { solid: 2 } },
+      { label: 'Keep it messy', sub: 'Their extra time is worth less in chaos', adds: { risky: 2, dynamic: 1 } },
+      { label: 'Play a safe move every time, instantly', adds: { system: 1, positional: 1 } },
+      { label: 'Sacrifice something and make them use their time', adds: { gambit: 1, tactical: 1, aggressive: 1 } },
     ],
   },
   {
-    q: 'Your opponent plays a strange opening you’ve never seen. You…',
+    q: 'You’re winning. You spot a queen sacrifice that mates in four. A plain move also wins – in about 25 moves.',
+    kind: 'do',
     options: [
-      { label: 'Think hard – there must be a concrete punishment', adds: { tactical: 2 } },
-      { label: 'Ignore it and play my usual set-up', adds: { system: 2 } },
-      { label: 'Grab the centre and attack before they settle', adds: { aggressive: 2 } },
-      { label: 'Answer with a gambit of my own', adds: { gambit: 2, risky: 1 } },
+      { label: 'Sacrifice. That’s why I play', adds: { aggressive: 2, risky: 1 } },
+      { label: 'Check the mate twice, then sacrifice', adds: { tactical: 2 } },
+      { label: 'Plain move. A win is a win', adds: { solid: 2, positional: 1 } },
     ],
   },
   {
-    q: 'How do you feel about surprising opponents with offbeat lines?',
+    q: 'Which of these positions would you most like to have as White?',
+    kind: 'do',
     options: [
-      { label: 'Love it – get them out of book early', adds: { rare: 3, risky: 1 } },
-      { label: 'Now and then', adds: { rare: 1 } },
-      { label: 'I prefer proven main lines', adds: { positional: 1, solid: 1, rare: -2 } },
+      { label: 'Kings castled on opposite sides', sub: 'Both sides throwing pawns at the other king', adds: { aggressive: 2, tactical: 1 } },
+      { label: 'An isolated queen’s pawn', sub: 'Active pieces now, a long-term weakness later', adds: { dynamic: 2, tactical: 1 } },
+      { label: 'Queens off, better pawn structure', sub: 'Nothing is happening – for them', adds: { positional: 2, solid: 1 } },
+      { label: 'A closed centre and a slow kingside build-up', adds: { system: 1, positional: 1, aggressive: 1 } },
     ],
   },
   {
-    q: 'Which win would you be proudest of?',
+    q: 'A friend sends you a “refutation” of your favourite opening.',
+    kind: 'say',
     options: [
-      { label: 'A gambit on move three that blew them off the board', adds: { gambit: 2, aggressive: 1 } },
-      { label: 'A quiet move that turned out to win by force', adds: { tactical: 2 } },
-      { label: 'A 60-move squeeze from a tiny edge', adds: { positional: 2, solid: 1 } },
-      { label: 'A wild game I could have lost', adds: { dynamic: 2, risky: 1 } },
+      { label: 'I study it that evening', adds: { theory: 2 } },
+      { label: 'I switch openings – there’s always another', adds: { rare: 2 } },
+      { label: 'I keep playing it – hardly anyone will know', adds: { system: 2, risky: 1 } },
+      { label: 'I look for a fix with the engine', adds: { tactical: 1, theory: 1 } },
+    ],
+  },
+  {
+    q: 'White has played 1.e4. What do you answer – not what you think is best, what you’d actually play tonight?',
+    kind: 'do',
+    moves: 'e4',
+    side: 'b',
+    options: [
+      { label: '...e5', adds: { solid: 1, positional: 1, theory: 1 } },
+      { label: '...c5', adds: { dynamic: 2, aggressive: 1, theory: 2 } },
+      { label: '...e6 or ...c6', adds: { solid: 2, positional: 1 } },
+      { label: '...d5', adds: { system: 1, dynamic: 1, rare: 1 } },
+      { label: '...Nf6, ...d6 or ...g6', adds: { rare: 1, dynamic: 1, risky: 1 } },
+    ],
+  },
+  {
+    q: 'Which loss stays with you longest?',
+    kind: 'say',
+    options: [
+      { label: 'One where I played it safe and got ground down', adds: { aggressive: 2, dynamic: 1 } },
+      { label: 'One where I gambled and it backfired', adds: { solid: 2 } },
+      { label: 'A draw I should have converted', adds: { positional: 2 } },
+      { label: 'A trap I’d seen before', adds: { theory: 2, system: 1 } },
+    ],
+  },
+  {
+    q: 'After 1.d4 Nf6 2.c4, you pick the battlefield.',
+    kind: 'do',
+    moves: 'd4 Nf6 c4',
+    side: 'b',
+    options: [
+      { label: '...g6', sub: 'Let White build a centre, then attack it', adds: { dynamic: 2, aggressive: 1 } },
+      { label: '...e6', sub: 'Keep options open – ...Bb4, ...b6 or ...d5', adds: { positional: 2, solid: 1 } },
+      { label: '...c5', sub: 'Unbalance at once – sometimes a pawn down', adds: { gambit: 1, dynamic: 2 } },
+      { label: '...e5', sub: 'A gambit almost nobody prepares for', adds: { gambit: 2, rare: 2 } },
+      { label: '...d6', sub: 'A quiet set-up you can play every game', adds: { system: 2, solid: 1 } },
+    ],
+  },
+  {
+    q: 'Last round. You’re slightly better with 15 minutes each, and a draw wins you a prize. Your opponent offers one.',
+    kind: 'do',
+    options: [
+      { label: 'Accept – the prize is the point', adds: { solid: 2 } },
+      { label: 'Decline – I didn’t come here to draw', adds: { aggressive: 1, risky: 2 } },
+      { label: 'Play on, but only with risk-free moves', adds: { positional: 2 } },
+    ],
+  },
+  {
+    q: 'Which compliment would you most like to hear after a game?',
+    kind: 'say',
+    options: [
+      { label: '“What an attack!”', adds: { aggressive: 2 } },
+      { label: '“You saw everything.”', adds: { tactical: 2 } },
+      { label: '“That was pure technique.”', adds: { positional: 2, solid: 1 } },
+      { label: '“I had no idea what was going on.”', adds: { rare: 1, risky: 1, dynamic: 1 } },
+      { label: '“You knew that line cold.”', adds: { theory: 2, system: 1 } },
     ],
   },
   {
     q: 'What do you mostly play?',
+    kind: 'info',
     options: [
       { label: 'Bullet or blitz', adds: { system: 1, gambit: 1, rare: 1 } },
       { label: 'Rapid', adds: { dynamic: 1 } },
@@ -102,6 +194,7 @@ const QUESTIONS: Question[] = [
   },
   {
     q: 'What is your rating (Lichess or Chess.com rapid/blitz)?',
+    kind: 'info',
     options: [
       { label: 'Under 1000', adds: { system: 2, theory: -2 } },
       { label: '1000 – 1400', adds: { system: 1, theory: -1 } },
@@ -113,12 +206,13 @@ const QUESTIONS: Question[] = [
   },
 ];
 
-const KEY = 'ot.quiz.v1';
+const KEY = 'ot.quiz.v2';
 const KEYS: Key[] = [...STYLES.map((s) => s.id), 'theory'];
 
-function score(answers: number[]): Record<Key, number> {
+function score(answers: number[], kind?: Question['kind']): Record<Key, number> {
   const out = Object.fromEntries(KEYS.map((k) => [k, 0])) as Record<Key, number>;
   answers.forEach((a, i) => {
+    if (kind && QUESTIONS[i]?.kind !== kind) return;
     for (const [k, v] of Object.entries(QUESTIONS[i]?.options[a]?.adds ?? {})) out[k as Key] += v as number;
   });
   return out;
@@ -174,7 +268,7 @@ export function QuizPage() {
           {answers.length === 0 && (
             <div className="quiz-intro">
               <h1>Which openings suit you?</h1>
-              <p className="lead">Eleven quick questions about how you like to play. Every answer is a good way to play – pick the one you’d honestly choose.</p>
+              <p className="lead">Sixteen questions. Some show a position: every option is playable, so there’s no right answer to spot – pick what you’d actually play, not what sounds best. Your choices may say more about you than your self-description does.</p>
             </div>
           )}
           <QuestionCard n={answers.length} onAnswer={answer} onBack={() => setAnswers((a) => a.slice(0, -1))} />
@@ -201,17 +295,49 @@ function QuestionCard({ n, onAnswer, onBack }: { n: number; onAnswer: (i: number
       </div>
       <div key={n} className="quiz-q-anim">
         <h2 className="quiz-q">{q.q}</h2>
+        {q.moves && (
+          <div className="quiz-board">
+            <Board preview fen={fenAfter(q.moves.split(' '))} orientation={q.side ?? 'w'} lastMove={lastMoveSquares(q.moves.split(' '))} evalBar={false} />
+            <span className="muted xsmall mono">{formatLine(q.moves.split(' '))}</span>
+          </div>
+        )}
         <div className="quiz-opts">
           {q.options.map((o, i) => (
             <button key={o.label} className="quiz-opt" onClick={() => onAnswer(i)}>
               <span className="quiz-letter">{String.fromCharCode(65 + i)}</span>
-              {o.label}
+              <span className="quiz-opt-text">
+                <span className={q.moves ? 'mono quiz-move' : ''}>{o.label}</span>
+                {o.sub && <span className="quiz-sub">{o.sub}</span>}
+              </span>
             </button>
           ))}
         </div>
       </div>
     </section>
   );
+}
+
+/** Where what you say about yourself and what you actually chose point different ways. */
+function giveaways(answers: number[]): string[] {
+  const said = score(answers, 'say');
+  const did = score(answers, 'do');
+  const styles = STYLES.map((s) => s.id);
+  const top = (p: Record<Key, number>) => [...styles].sort((a, b) => p[b] - p[a])[0];
+  const out: string[] = [];
+  const s = top(said);
+  const d = top(did);
+  if (s !== d && said[s] > 0 && did[d] > 0 && did[s] < did[d] - 1)
+    out.push(
+      `You describe yourself as ${styleInfo(s).label.toLowerCase()}, but when you had to choose a move you chose like a ${styleInfo(d).label.toLowerCase()} player. Openings that suit the second may feel more natural than you expect.`,
+    );
+  else if (s === d && did[d] > 0) out.push(`What you say and what you choose agree: ${styleInfo(d).label.toLowerCase()} through and through.`);
+  const risk = did.risky + did.gambit - did.solid;
+  const saidRisk = said.risky + said.gambit + said.aggressive - said.solid;
+  if (risk >= 3 && saidRisk <= 0 && d !== 'risky' && d !== 'gambit') out.push('You don’t talk like a risk-taker, but given the choice you kept picking the messier option.');
+  if (risk <= -3 && saidRisk >= 2) out.push('You talk like an attacker, but in the positions and dilemmas you mostly picked the safe option. Nothing wrong with that – solid openings with clear attacking plans may suit you best.');
+  if (did.theory >= 3 && said.theory <= 0) out.push('You picked the main, theory-heavy moves in the positions – you may enjoy learning lines more than you think.');
+  if (did.theory <= -1 && said.theory >= 2) out.push('You say you like theory, but in practice you sidestepped the main lines. A set-up based repertoire could save you a lot of study.');
+  return out;
 }
 
 function Result({ answers, onRestart }: { answers: number[]; onRestart: () => void }) {
@@ -238,6 +364,7 @@ function Result({ answers, onRestart }: { answers: number[]; onRestart: () => vo
     }),
   ) as Record<Slot, Entry[]>;
   const theoryWord = prof.theory >= 2 ? 'You’re happy to learn theory, so main lines are fair game.' : prof.theory <= -1 ? 'You prefer little theory, so the picks favour clear plans over long lines.' : 'You like a moderate amount of theory.';
+  const tells = useMemo(() => giveaways(answers), [answers]);
   const why = (e: Entry) => {
     const shared = e.styles.filter((s) => prof[s] > 0).sort((a, b) => prof[b] - prof[a]).slice(0, 2);
     return shared.length ? `Fits your ${shared.map((s) => styleInfo(s).label.toLowerCase()).join(' and ')} side · theory ${e.variation.ratings.theory}/5.` : `Theory ${e.variation.ratings.theory}/5.`;
@@ -273,6 +400,16 @@ function Result({ answers, onRestart }: { answers: number[]; onRestart: () => vo
           ))}
         </div>
         <p className="muted small">{theoryWord}</p>
+        {tells.length > 0 && (
+          <div className="quiz-tells">
+            <strong>What your answers give away</strong>
+            <ul>
+              {tells.map((t) => (
+                <li key={t}>{t}</li>
+              ))}
+            </ul>
+          </div>
+        )}
         <div className="btn-row center">
           <LinkButton href={`#/discover?style=${top.id}`} icon="star">
             All {top.label.toLowerCase()} openings

@@ -6222,3 +6222,13 @@ cg-board square.hl-sel { background: rgba(20, 110, 190, 0.42); }
   .tabbar .tab-pill .badge { top: -3px; left: auto; right: 6px; }
   .save-bar { bottom: calc(72px + env(safe-area-inset-bottom)); }
 }
+
+/* Quiz: positions and option sub-lines */
+.quiz-board { width: min(260px, 72vw); margin: 4px auto 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.quiz-board > :first-child { width: 100%; }
+.quiz-opt-text { display: flex; flex-direction: column; gap: 2px; text-align: left; }
+.quiz-move { font-weight: 700; }
+.quiz-sub { font-size: 12.5px; color: var(--text-3); font-weight: 500; }
+.quiz-tells { text-align: left; margin: 12px 0 4px; padding: 12px 14px; border-radius: 12px; background: var(--accent-soft); font-size: 14px; }
+.quiz-tells ul { margin: 6px 0 0; padding-left: 18px; }
+.quiz-tells li + li { margin-top: 4px; }
