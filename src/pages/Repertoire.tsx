@@ -1,5 +1,6 @@
 import { PgnImportDialog } from './Studies';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { guessStudyName, isStandardStart, parsePgn, type PgnChapter } from '../lib/pgn';
 import { Board } from '../components/Board';
 import { MoveList, useArrowKeys } from '../components/MoveList';
 import { ExplorerPanel } from '../components/ExplorerPanel';
@@ -17,6 +18,7 @@ import {
   deleteBranch,
   deleteRepertoire,
   findNode,
+  mergeTree,
   promoteBranch,
   renameRepertoire,
   isDue,
@@ -413,13 +415,53 @@ function FolderField({ side, value, onChange, id }: { side: Side; value: string;
   );
 }
 
+/** A name for a repertoire made from a PGN: its own title if it has one, else the opening it starts with. */
+function pgnRepName(chs: PgnChapter[], fileName: string): string {
+  const h = chs[0].headers ?? {};
+  if (fileName || h.StudyName || (h.Event && h.Event !== '?')) return guessStudyName(chs, fileName || undefined);
+  const sans: string[] = [];
+  for (let n = chs[0].root.children[0]; n; n = n.children[0]) sans.push(n.san);
+  const named = nameLine(sans);
+  return named ? (named.variation ? `${named.opening.name}: ${named.variation.name}` : named.opening.name) : '';
+}
+
 function NewRepertoireDialog({ initial, onClose }: { initial: { side: Side; folder?: string }; onClose: () => void }) {
   const [side, setSide] = useState<Side>(initial.side);
   const [name, setName] = useState('');
   const [folder, setFolder] = useState(initial.folder ?? '');
+  // Optional: start the repertoire with the moves from a PGN.
+  const [pgnOpen, setPgnOpen] = useState(false);
+  const [pgn, setPgn] = useState('');
+  const [fileName, setFileName] = useState('');
+  const [pgnError, setPgnError] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const readPgn = (): PgnChapter[] | null => {
+    if (!pgn.trim()) return [];
+    const chs = parsePgn(pgn).filter((c) => c.moveCount > 0 && isStandardStart(c.fen));
+    if (!chs.length) {
+      setPgnError('No moves from the starting position found in that PGN.');
+      return null;
+    }
+    return chs;
+  };
+  const readFile = async (f: File) => {
+    setPgnError(null);
+    if (f.size > 4_000_000) {
+      setPgnError('That file is over 4 MB – too large to keep in the browser.');
+      return;
+    }
+    setPgn(await f.text());
+    setFileName(f.name);
+  };
   const create = () => {
-    const r = createRepertoire(name || `My ${sideName(side)} repertoire`, side);
+    const chs = readPgn();
+    if (!chs) return;
+    const fallback = chs.length ? pgnRepName(chs, fileName) : '';
+    const r = createRepertoire(name.trim() || fallback || `My ${sideName(side)} repertoire`, side);
     if (folder.trim()) setRepFolder(r.id, folder);
+    let added = 0;
+    for (const c of chs) added += mergeTree(r.id, c.root);
+    if (chs.length) toast(`Added ${added} moves from the PGN`);
     onClose();
     navigate(`/repertoire/${r.id}`);
   };
@@ -461,6 +503,45 @@ function NewRepertoireDialog({ initial, onClose }: { initial: { side: Side; fold
         />
       </div>
       <FolderField side={side} value={folder} onChange={setFolder} id="rep-folder" />
+      {!pgnOpen ? (
+        <button type="button" className="linkish new-rep-pgn-toggle" onClick={() => setPgnOpen(true)}>
+          <Icon name="download" size={16} /> Start from a PGN (optional)
+        </button>
+      ) : (
+        <div className="field new-rep-pgn">
+          <label htmlFor="rep-pgn">Start from a PGN</label>
+          <div className="btn-row">
+            <Button icon="download" onClick={() => fileRef.current?.click()}>
+              {fileName ? 'Choose another file' : 'Choose a .pgn file'}
+            </Button>
+            {fileName && <span className="muted small">{fileName}</span>}
+          </div>
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".pgn,.txt,application/x-chess-pgn,text/plain"
+            hidden
+            onChange={(e) => e.target.files?.[0] && readFile(e.target.files[0])}
+          />
+          <textarea
+            id="rep-pgn"
+            className="input textarea mono"
+            rows={5}
+            value={pgn}
+            onChange={(e) => {
+              setPgn(e.target.value);
+              setFileName('');
+              setPgnError(null);
+            }}
+            placeholder={'…or paste it here, e.g. 1. e4 e5 2. Nf3 Nc6 (2... d6) 3. Bb5'}
+          />
+          {pgnError ? (
+            <p className="small new-rep-pgn-error">{pgnError}</p>
+          ) : (
+            <p className="muted xsmall">All moves and side lines are added. You can keep adding to the repertoire afterwards.</p>
+          )}
+        </div>
+      )}
     </Modal>
   );
 }
@@ -671,7 +752,7 @@ function Builder({ rep }: { rep: Repertoire }) {
               </span>
             )}
             <span>
-              {lines.length} lines · {countMoves(rep.root)} moves
+              {lines.length} {lines.length === 1 ? 'line' : 'lines'} · {countMoves(rep.root)} moves
               {due > 0 && <strong className="rh-due"> · {due} due</strong>}
             </span>
           </div>

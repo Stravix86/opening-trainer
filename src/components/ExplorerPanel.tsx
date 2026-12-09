@@ -200,7 +200,7 @@ export function ExplorerPanel({
           </tr>
         </thead>
         <tbody>
-          {d.moves.slice(0, maxRows).map((m) => {
+          {d.moves.filter((m, i) => i < maxRows || insights.get(m.san)?.tags.includes('gem')).map((m) => {
             const small = m.total < MIN_RELIABLE_GAMES;
             const ins = insights.get(m.san);
             return (
@@ -213,6 +213,11 @@ export function ExplorerPanel({
               >
                 <td className="ex-move">
                   <strong>{m.san}</strong>
+                  {ins?.tags.includes('gem') && (
+                    <span className="ex-gem" title="Rare gem: seldom played, but scores well" aria-label="Rare gem">
+                      💎
+                    </span>
+                  )}
                   {repMoves?.has(m.san) && (
                     <span className="in-rep" title="In your repertoire">
                       <Icon name="check" size={13} />
