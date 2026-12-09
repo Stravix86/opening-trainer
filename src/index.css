@@ -6303,3 +6303,5 @@ cg-board square.hl-sel { background: rgba(20, 110, 190, 0.42); }
 .player-bar.to-move .player-bar-name { color: var(--accent-text); }
 .player-bar-score { margin-left: auto; font-weight: 750; padding: 1px 8px; border-radius: 6px; background: var(--surface-2, var(--accent-soft)); }
 .wc-score > span:not(.wc-tb) { align-items: center; }
+.classic-alt .explain-move { gap: 6px; font-family: inherit; font-weight: 650; font-size: 14px; }
+.classic-alt-line { margin: 4px 0; font-weight: 650; word-break: break-word; }
