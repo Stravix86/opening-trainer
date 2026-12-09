@@ -5667,3 +5667,13 @@ main > .page { animation: pageIn 0.18s ease-out; }
   .board-controls { gap: 2px; }
   .board-controls .toggle { gap: 4px; font-size: 12.5px; }
 }
+
+/* Studies: the comment sits in a bubble right under the board */
+.study-bubble .study-comment { margin: 6px 0 0; white-space: pre-wrap; line-height: 1.5; }
+.study-bubble .explain-move { display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-weight: 650; }
+@media (max-width: 720px) {
+  body.focus .study-page .side-col > .study-bubble { order: 2; }
+  body.focus .study-page .side-col > .lesson-head { order: 3; }
+  body.focus .study-page .side-col > * { order: 4; }
+  body.focus .study-page .study-bubble .study-comment { max-height: 30svh; overflow-y: auto; }
+}
