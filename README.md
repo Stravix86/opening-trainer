@@ -21,6 +21,13 @@ author and title as shown there). Nothing is copied into this repo: a course car
 and, on request, fetches its PGN from Lichess in the learner's browser into a study or a repertoire.
 Studies whose authors disabled downloads are marked "read on Lichess".
 
+**Variations** (`src/data/lines4.ts`): 276 variations across the 58 openings (at least three each),
+with 233 lesson chapters. 148 of them were added to cover the lines most often met in online play –
+anti-Sicilians, the Fantasy and Short Advance Caro-Kann, the Slow Slav, the Stafford and Petroff traps
+and so on – each with move-by-move notes in this site's own words. Which lines are common online was
+judged from the [Lichess opening pages](https://lichess.org/opening); every move is checked by
+`node scripts/checkLines.ts`.
+
 **How common is a line?** In a repertoire's Lines tab, "How common are they?" checks each line against
 the explorer (master games, or the learner's Lichess rating band when connected) and labels it by its
 least-played opponent move: Main line / Common / Occasional / Rare.
@@ -34,6 +41,7 @@ npm run build      # production build in dist/
 node scripts/validate.ts   # checks every library line and lesson move is legal
 node scripts/check-endgames.ts   # checks every endgame lesson move against the tablebase
 node scripts/check-popularity.ts # flags lesson/variation moves rarely played in master games
+node scripts/checkLines.ts       # checks the extra variations: legal moves, notes on real moves
 ```
 
 ## How it's built
@@ -100,6 +108,8 @@ lines with best-move arrows, the opening explorer (masters / Lichess), FEN and P
 
 - **Replay with notes**: step through, or press ▶ to play on until the next note.
 - **Guess the move**: you play the winner's moves; the loser's are played for you. Your best score is kept per game.
+
+While replaying, any move other than the game move starts your own line from that position: the card shows the engine's evaluation and best reply (with a button to play it), what was actually played, and buttons to take back or return to the game. Player bars above and below the board show each player's photo (from their Wikipedia article, via Wikimedia Commons), name, colour and result; lists mark White and Black with a dot.
 
 **World Championships** (`#/classics/wc`): every title match from Steinitz–Zukertort 1886 to Gukesh–Ding 2024, plus the 1948 and 2007 title tournaments, with 1,063 games. Each match has a short note, the score (with tie-breaks shown separately) and a running score per game, and every game opens in the same viewer. The game scores come from the Lichess [World Championships](https://lichess.org/page/world-championships) studies and the official Lichess broadcasts for 2021–2024. Only the moves and game details were kept, in `public/wc/<match>.json`, and they're loaded when you open a match. Games that match an annotated classic get its notes.
 

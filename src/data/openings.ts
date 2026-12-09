@@ -1,3 +1,4 @@
+import { LINES4, toVariation } from './lines4.ts';
 import type { Opening } from './types.ts';
 import { EXTRA_VARIATIONS, MORE_OPENINGS } from './openings2.ts';
 import { OPENINGS_3, SICILIAN_MORE } from './openings3.ts';
@@ -509,6 +510,7 @@ const BASE_OPENINGS: Opening[] = [
 ];
 
 const EXTRAS: Record<string, Opening['variations']> = { ...EXTRA_VARIATIONS, sicilian: [...(EXTRA_VARIATIONS.sicilian ?? []), ...SICILIAN_MORE] };
+for (const e of LINES4) (EXTRAS[e.o] ??= []).push(toVariation(e));
 export const OPENINGS: Opening[] = [...BASE_OPENINGS, ...MORE_OPENINGS, ...OPENINGS_3].map((o) =>
   EXTRAS[o.id] ? { ...o, variations: [...o.variations, ...EXTRAS[o.id]] } : o,
 );
