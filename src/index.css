@@ -5551,7 +5551,8 @@ html, body { max-width: 100%; overflow-x: clip; }
 .mi-main, .mi-popular { background: color-mix(in srgb, #4c8dff 16%, transparent); color: #6ea3ff; border-color: transparent; }
 .mi-best, .mi-good { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
 .mi-gem { background: color-mix(in srgb, #b57bff 18%, transparent); color: #c39bff; border-color: transparent; }
-.mi-gem::before { content: '★ '; }
+.mi-gem::before { content: '💎 '; }
+.ex-gem { margin-left: 5px; font-size: 12px; }
 .mi-best::before { content: '▲ '; }
 .mi-poor { background: color-mix(in srgb, var(--bad, #e5484d) 15%, transparent); color: var(--bad, #e5484d); border-color: transparent; }
 .mi-poor::before { content: '▼ '; }
@@ -6189,3 +6190,9 @@ cg-board square.hl-sel { background: rgba(20, 110, 190, 0.42); }
 .an-arrow-toggle { display: flex; align-items: center; gap: 8px; margin: 8px 0 4px; color: var(--text-2); }
 .analysis .tabs { margin-bottom: 10px; }
 .an-name { display: block; }
+
+/* New repertoire: optional PGN */
+.new-rep-pgn-toggle { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 14px; }
+.new-rep-pgn .btn-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.new-rep-pgn textarea { width: 100%; }
+.new-rep-pgn-error { color: var(--bad); margin: 6px 0 0; }

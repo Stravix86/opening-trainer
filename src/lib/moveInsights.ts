@@ -17,7 +17,7 @@ export const TAG_LABEL: Record<InsightTag, string> = {
   poor: 'Scores badly',
   drawish: 'Drawish',
   few: 'Few games',
-  gem: 'Rare but successful',
+  gem: 'Rare gem',
 };
 
 export interface MoveInsight {
@@ -61,11 +61,15 @@ export function moveInsights(d: ExplorerResult, mover: Side, minGames: number): 
 
     const rare = share < 0.05;
     const good = enough(m) && diff >= 0.03;
+    // A rare gem: few players choose it, but it clearly outscores the average – by more than
+    // chance alone would explain with this many games (one-sided, roughly 95%).
+    const noise = Math.sqrt((s * (1 - s)) / m.total);
+    const gem = rare && diff >= Math.max(0.04, 1.65 * noise);
     const poor = diff <= -0.04;
 
     if (m === top && share >= 0.25) tags.push('main');
     else if (share >= 0.15) tags.push('popular');
-    if (rare && good) tags.push('gem');
+    if (gem) tags.push('gem');
     else if (rare) tags.push('rare');
     if (m === best && diff > 0.005 && !tags.includes('gem')) tags.push('best');
     else if (good && !tags.includes('gem')) tags.push('good');
@@ -80,7 +84,8 @@ export function moveInsights(d: ExplorerResult, mover: Side, minGames: number): 
 
     // results for the side to move
     const pts = Math.round(Math.abs(diff) * 100);
-    if (tags.includes('gem')) parts.push(`Yet ${who} scores ${pc(s)} with it, ${pts} point${pts === 1 ? "" : "s"} above average – a surprise weapon.`);
+    if (tags.includes('gem'))
+      parts.push(`Yet ${who} scores ${pc(s)} with it over ${m.total.toLocaleString()} games, ${pts} point${pts === 1 ? '' : 's'} above average – a good surprise weapon.`);
     else if (good || tags.includes('best')) parts.push(`${who} scores ${pc(s)}, ${pts} point${pts === 1 ? "" : "s"} above average${m === best ? ' – the best result here' : ''}.`);
     else if (poor) parts.push(`${who} scores only ${pc(s)}, ${pts} point${pts === 1 ? "" : "s"} below average.`);
     else parts.push(`${who} scores ${pc(s)}, close to the average.`);
