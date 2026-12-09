@@ -21,7 +21,10 @@ export interface EngineState {
   fen: string | null;
 }
 
-const MAX_DEPTH = 20;
+/** Phones and tablets: shallower search and fewer UI updates, so scrolling stays smooth. */
+const TOUCH = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+const MAX_DEPTH = TOUCH ? 16 : 20;
+const PUSH_MS = TOUCH ? 600 : 250;
 const SETTING_KEY = 'ot.evalBar';
 
 let worker: Worker | null = null;
@@ -35,7 +38,34 @@ const emit = (s: EngineState) => {
 
 let wantedFen: string | null = null;
 let runningFen: string | null = null;
-let byPv: EngineLine[] = [];
+/** Raw engine output per MultiPV slot; converted to SAN only when the UI is updated. */
+interface RawLine {
+  cp?: number;
+  mate?: number;
+  uci: string[];
+}
+let byPv: RawLine[] = [];
+let lastDepth = 0;
+let pushTimer: ReturnType<typeof setTimeout> | null = null;
+const sanCache = new Map<string, string[]>();
+function toLines(fen: string): EngineLine[] {
+  return byPv.filter(Boolean).map((r) => {
+    const key = r.uci.join(' ');
+    let pv = sanCache.get(key);
+    if (!pv) {
+      pv = uciToSan(fen, r.uci);
+      if (sanCache.size > 300) sanCache.clear();
+      sanCache.set(key, pv);
+    }
+    return { cp: r.cp, mate: r.mate, pv };
+  });
+}
+function push(fen: string, status: EngineState['status']) {
+  if (pushTimer) clearTimeout(pushTimer);
+  pushTimer = null;
+  lastPush = Date.now();
+  emit({ status, depth: lastDepth, fen, lines: toLines(fen) });
+}
 let lastPush = 0;
 let searching = false;
 
@@ -97,15 +127,15 @@ function onLine(line: string) {
     const mate = line.match(/ score mate (-?\d+)/);
     const pv = line.split(' pv ')[1].trim().split(' ');
     const sign = fen.split(' ')[1] === 'w' ? 1 : -1;
-    byPv[mpv - 1] = { cp: cp ? +cp[1] * sign : undefined, mate: mate ? +mate[1] * sign : undefined, pv: uciToSan(fen, pv.slice(0, 10)) };
-    const now = Date.now();
-    if (now - lastPush > 200 || mpv === 1) {
-      lastPush = now;
-      emit({ status: 'thinking', depth, fen, lines: byPv.filter(Boolean).slice() });
-    }
+    // Cheap bookkeeping only – no chess.js work per engine line.
+    byPv[mpv - 1] = { cp: cp ? +cp[1] * sign : undefined, mate: mate ? +mate[1] * sign : undefined, uci: pv.slice(0, 10) };
+    lastDepth = depth;
+    const first = state.fen !== fen || state.lines.length === 0;
+    if (first || Date.now() - lastPush > PUSH_MS) push(fen, 'thinking');
+    else if (!pushTimer) pushTimer = setTimeout(() => runningFen === fen && fen === wantedFen && searching && push(fen, 'thinking'), PUSH_MS);
   } else if (line.startsWith('bestmove')) {
     searching = false;
-    if (fen === wantedFen) emit({ ...state, status: 'done', lines: byPv.filter(Boolean).slice() });
+    if (fen === wantedFen) push(fen, 'done');
     startNext();
   }
 }
@@ -115,6 +145,7 @@ function startNext() {
   if (runningFen === wantedFen && state.fen === wantedFen && state.status === 'done') return;
   runningFen = wantedFen;
   byPv = [];
+  lastDepth = 0;
   searching = true;
   worker.postMessage(`position fen ${wantedFen}`);
   worker.postMessage(`go depth ${MAX_DEPTH}`);

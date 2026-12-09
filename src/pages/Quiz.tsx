@@ -193,7 +193,7 @@ function QuestionCard({ n, onAnswer, onBack }: { n: number; onAnswer: (i: number
           <Icon name="left" />
         </button>
         <div className="quiz-bar">
-          <span style={{ width: `${(n / QUESTIONS.length) * 100}%` }} />
+          <span style={{ transform: `scaleX(${n / QUESTIONS.length})` }} />
         </div>
         <span className="mono small">
           {n + 1}/{QUESTIONS.length}

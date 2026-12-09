@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chessground } from '@lichess-org/chessground';
 import type { Api } from '@lichess-org/chessground/api';
 import type { Config } from '@lichess-org/chessground/config';
@@ -69,14 +69,46 @@ export function EvalBar({ fen, orientation }: { fen: string; orientation: Side }
       title={on ? `Stockfish ${text} (depth ${st.depth}) – click to hide the eval bar` : 'Show the Stockfish eval bar'}
       aria-label={on ? `Evaluation ${text}. Hide evaluation bar` : 'Show evaluation bar'}
     >
-      <span className="evalbar-white" style={{ height: `${white}%` }} />
+      <span className="evalbar-white" style={{ transform: `scaleY(${(on ? white : 50) / 100})` }} />
       <span className="evalbar-mid" />
       {on && text && <span className={`evalbar-text ${whiteAhead ? 'on-white' : 'on-black'}`}>{text.replace('+', '')}</span>}
     </button>
   );
 }
 
-export function Board({ fen, orientation = 'w', movable = null, onMove, lastMove, shapes, highlights, className, preview, evalBar }: BoardProps) {
+/** Preview boards (cards, lists) only start chessground once they come near the screen. */
+function useNearScreen(enabled: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(!enabled || typeof IntersectionObserver === 'undefined');
+  useEffect(() => {
+    if (near || !ref.current) return;
+    const io = new IntersectionObserver(
+      (es) => {
+        if (es.some((e) => e.isIntersecting)) {
+          setNear(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: '300px 0px' },
+    );
+    io.observe(ref.current);
+    return () => io.disconnect();
+  }, [near]);
+  return [ref, near] as const;
+}
+
+export function Board(props: BoardProps) {
+  const [ref, near] = useNearScreen(!!props.preview);
+  if (!near)
+    return (
+      <div ref={ref} className={`board board-preview ${props.className ?? ''}`}>
+        <div className="cg-wrap cg-placeholder" />
+      </div>
+    );
+  return <LiveBoard {...props} />;
+}
+
+function LiveBoard({ fen, orientation = 'w', movable = null, onMove, lastMove, shapes, highlights, className, preview, evalBar }: BoardProps) {
   const el = useRef<HTMLDivElement>(null);
   const api = useRef<Api | null>(null);
   const onMoveRef = useRef(onMove);
@@ -105,7 +137,7 @@ export function Board({ fen, orientation = 'w', movable = null, onMove, lastMove
     draggable: { enabled: canMove, showGhost: true },
     selectable: { enabled: canMove },
     premovable: { enabled: false },
-    animation: { enabled: true, duration: 220 },
+    animation: { enabled: !preview, duration: 200 },
     highlight: {
       lastMove: true,
       check: true,
@@ -132,10 +164,20 @@ export function Board({ fen, orientation = 'w', movable = null, onMove, lastMove
       },
     });
     api.current = cg;
-    const ro = new ResizeObserver(() => cg.redrawAll());
+    // Redraw only when the size really changes, at most once per frame.
+    let w = 0;
+    let raf = 0;
+    const ro = new ResizeObserver((es) => {
+      const nw = Math.round(es[0].contentRect.width);
+      if (nw === w) return;
+      w = nw;
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => cg.redrawAll());
+    });
     ro.observe(el.current);
     return () => {
       ro.disconnect();
+      cancelAnimationFrame(raf);
       cg.destroy();
       api.current = null;
     };

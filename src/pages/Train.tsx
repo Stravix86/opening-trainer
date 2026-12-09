@@ -463,7 +463,7 @@ function Session({ items, onExit }: { items: Item[]; onExit: () => void }) {
         </button>
         <div className="session-progress">
           <div className="progress">
-            <i style={{ width: `${progressPct}%` }} />
+            <i style={{ transform: `scaleX(${progressPct / 100})` }} />
           </div>
           <span className="muted small">
             Line {idx + 1} of {queue.length}
