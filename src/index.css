@@ -6084,3 +6084,47 @@ cg-board square.hl-sel { background: rgba(20, 110, 190, 0.42); }
 .bm.at .bm-no { color: inherit; opacity: 0.75; }
 .blind-depth-short { display: none; }
 @media (max-width: 420px) { .blind-depth-label { display: none; } .blind-depth-short { display: inline; } }
+
+/* ---------- Colour: tile icons get their own hues, buttons a little depth ---------- */
+.home-tile .ht-icon {
+  --tint: var(--accent);
+  background: color-mix(in srgb, var(--tint) 15%, var(--surface));
+  color: color-mix(in srgb, var(--tint) 82%, var(--text));
+}
+.home-tile:nth-child(6n + 2) .ht-icon { --tint: #2563eb; }
+.home-tile:nth-child(6n + 3) .ht-icon { --tint: #db6a12; }
+.home-tile:nth-child(6n + 4) .ht-icon { --tint: #7c3aed; }
+.home-tile:nth-child(6n + 5) .ht-icon { --tint: #0d9488; }
+.home-tile:nth-child(6n + 6) .ht-icon { --tint: #e11d48; }
+.home-tile:hover { border-color: color-mix(in srgb, var(--accent) 70%, var(--border)); }
+.btn-primary {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 86%, #fff), var(--accent));
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--accent) 35%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+.btn-primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent-hover) 86%, #fff), var(--accent-hover));
+}
+.theme-swatches { display: flex; flex-wrap: wrap; gap: 10px; }
+.theme-sw {
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  background: none; border: 0; padding: 2px; cursor: pointer; color: var(--text-2);
+}
+.theme-sw span:first-child {
+  width: 34px; height: 34px; border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--border-strong);
+  transition: box-shadow 0.15s, transform 0.15s;
+}
+.theme-sw:hover span:first-child { transform: scale(1.06); }
+.theme-sw.active { color: var(--text); font-weight: 650; }
+.theme-sw.active span:first-child { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+.set-row.stack { flex-direction: column; align-items: stretch; }
+.home .home-hero {
+  background:
+    radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 62%),
+    radial-gradient(90% 80% at 100% 100%, color-mix(in srgb, #2563eb 7%, transparent), transparent 60%);
+  border-radius: 18px;
+  padding: 22px;
+}
+@media (max-width: 640px) {
+  .home .home-hero { padding: 16px 14px; margin: 0 -6px; }
+}

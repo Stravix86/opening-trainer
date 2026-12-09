@@ -5,7 +5,7 @@ import { fenAfter, tryMove } from '../lib/chess';
 import { setEvalBar, useEvalSetting } from '../lib/engine';
 import { connectLichess, disconnectLichess, useLichessAuth } from '../lib/lichessAuth';
 import { playSound } from '../lib/sound';
-import { BOARD_THEMES, PIECE_SETS, resetSettings, setSettings, useSettings, type Settings } from '../lib/settings';
+import { BOARD_THEMES, PIECE_SETS, THEMES, resetSettings, setSettings, useSettings, type Settings } from '../lib/settings';
 
 const PREVIEW = 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6'.split(' ');
 
@@ -299,6 +299,25 @@ export function SettingsPage() {
         <h2>
           <Icon name="eye" size={18} /> Appearance
         </h2>
+        <div className="set-row stack">
+          <div className="set-row-text">
+            <strong>Colour theme</strong>
+          </div>
+          <div className="theme-swatches" role="radiogroup" aria-label="Colour theme">
+            {THEMES.map((t) => (
+              <button
+                key={t.id}
+                role="radio"
+                aria-checked={s.theme === t.id}
+                className={`theme-sw ${s.theme === t.id ? 'active' : ''}`}
+                onClick={() => set({ theme: t.id })}
+              >
+                <span style={{ background: `linear-gradient(135deg, ${t.swatch[0]} 50%, ${t.swatch[1]} 50%)` }} />
+                <span className="xsmall">{t.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
         <Row title="Light or dark">
           <Seg
             label="Light or dark"
