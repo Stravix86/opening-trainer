@@ -37,12 +37,21 @@ export function HomePage() {
     .filter(([, v]) => v.lastChapter)
     .sort((a, b) => b[1].updatedAt - a[1].updatedAt)[0];
   const lastOpening = lastLesson && getOpening(lastLesson[0]);
-  const lastChapter = lastOpening && getLesson(lastOpening.id)?.chapters.find((c) => c.id === lastLesson![1].lastChapter);
+  // Resume where it makes sense: the last chapter if it isn't finished, else the next unfinished one.
+  const lastChapter = (() => {
+    if (!lastOpening) return undefined;
+    const chapters = getLesson(lastOpening.id)?.chapters ?? [];
+    const done = lastLesson![1].completed ?? [];
+    const i = chapters.findIndex((c) => c.id === lastLesson![1].lastChapter);
+    const order = i < 0 ? chapters : [...chapters.slice(i), ...chapters.slice(0, i)];
+    return order.find((c) => !done.includes(c.id));
+  })();
+  const startedLesson = !!lastLesson;
 
   let due = 0;
   for (const r of s.repertoires) for (const l of allLines(r.root)) if (isDue(s.training[trainKey(r.id, l)])) due++;
   const egStarted = Object.keys(s.endgames ?? {}).length > 0;
-  const isNew = !lastChapter && !egStarted && s.repertoires.every((r) => r.example);
+  const isNew = !startedLesson && !egStarted && s.repertoires.every((r) => r.example);
   const featured = ['italian', 'caro-kann', 'london'].map((id) => getOpening(id)!);
 
   return (

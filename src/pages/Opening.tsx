@@ -172,14 +172,15 @@ export function OpeningPage({ id }: { id?: string }) {
         <div className="opening-board" style={{ scrollMarginTop: 72 }}>
           <Board fen={fenAfter(shownSans)} orientation={opening.side} lastMove={lastMoveSquares(shownSans)} />
           <div className="board-controls">
-            <button className="icon-btn" onClick={() => setPly(0)} aria-label="First move">
-              <Icon name="first" />
-            </button>
-            <button className="icon-btn" onClick={() => setPly(Math.max(0, shown - 1))} aria-label="Previous move">
+            <button className="icon-btn step-btn" onClick={() => setPly(Math.max(0, shown - 1))} aria-label="Previous move">
               <Icon name="left" />
             </button>
-            <button className="icon-btn" onClick={() => setPly(Math.min(sans.length, shown + 1))} aria-label="Next move">
+            <button className="icon-btn step-btn" onClick={() => setPly(Math.min(sans.length, shown + 1))} aria-label="Next move">
               <Icon name="right" />
+            </button>
+            <span className="grow" />
+            <button className="icon-btn" onClick={() => setPly(0)} aria-label="First move">
+              <Icon name="first" />
             </button>
             <button className="icon-btn" onClick={() => setPly(sans.length)} aria-label="Last move">
               <Icon name="last" />
