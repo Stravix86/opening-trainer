@@ -1,0 +1,392 @@
+import { useSyncExternalStore } from 'react';
+import type { Side } from './chess';
+import type { PgnNode } from './pgn';
+
+export interface RepNode {
+  san: string;
+  comment?: string;
+  shapes?: string; // arrows/circles from an imported PGN, e.g. "Gd2d4 Rd5"
+  children: RepNode[];
+}
+
+export interface Repertoire {
+  id: string;
+  name: string;
+  side: Side;
+  root: RepNode;
+  example?: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface LineProgress {
+  box: number; // 0..5 spaced-repetition box
+  due: number; // timestamp
+  attempts: number;
+  passes: number;
+  streak: number;
+  lastResult: 'pass' | 'fail';
+  lastAt: number;
+  /** New moves were added to this line, so show it guided once more. */
+  guide?: boolean;
+}
+
+export interface LessonProgress {
+  completed: string[];
+  lastChapter?: string;
+  updatedAt: number;
+}
+
+export interface StudyChapter {
+  id: string;
+  name: string;
+  fen: string;
+  orientation: Side;
+  root: PgnNode;
+  headers?: Record<string, string>;
+}
+
+export interface Study {
+  id: string;
+  name: string;
+  chapters: StudyChapter[];
+  createdAt: number;
+}
+
+export interface AppState {
+  version: 1;
+  repertoires: Repertoire[];
+  studies: Study[];
+  training: Record<string, LineProgress>; // key: `${repId}|${line}`
+  lessons: Record<string, LessonProgress>;
+  seeded: boolean;
+}
+
+const KEY = 'ot.state.v1';
+
+const empty = (): AppState => ({ version: 1, repertoires: [], studies: [], training: {}, lessons: {}, seeded: false });
+
+function load(): AppState {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return empty();
+    const s = JSON.parse(raw);
+    if (s?.version !== 1) return empty();
+    return { ...empty(), ...s };
+  } catch {
+    return empty();
+  }
+}
+
+let state: AppState = load();
+const listeners = new Set<() => void>();
+export let storageOk = true;
+
+function commit(next: AppState) {
+  state = next;
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state));
+    storageOk = true;
+  } catch {
+    storageOk = false;
+  }
+  listeners.forEach((l) => l());
+}
+
+export function useStore<T>(sel: (s: AppState) => T): T {
+  return useSyncExternalStore(
+    (cb) => {
+      listeners.add(cb);
+      return () => listeners.delete(cb);
+    },
+    () => sel(state),
+  );
+}
+export const getState = () => state;
+
+export const uid = () => Math.random().toString(36).slice(2, 10);
+
+/* ---------- tree helpers ---------- */
+
+export function findNode(root: RepNode, path: string[]): RepNode | null {
+  let n: RepNode | undefined = root;
+  for (const s of path) {
+    n = n.children.find((c) => c.san === s);
+    if (!n) return null;
+  }
+  return n;
+}
+
+/** All root→leaf lines. */
+export function allLines(root: RepNode): string[][] {
+  const out: string[][] = [];
+  const walk = (n: RepNode, path: string[]) => {
+    if (!n.children.length) {
+      if (path.length) out.push(path);
+      return;
+    }
+    for (const c of n.children) walk(c, [...path, c.san]);
+  };
+  walk(root, []);
+  return out;
+}
+
+export function countMoves(root: RepNode): number {
+  let n = 0;
+  const walk = (x: RepNode) => x.children.forEach((c) => (n++, walk(c)));
+  walk(root);
+  return n;
+}
+
+/** How many plies of `line` are already stored. */
+export function storedPrefix(root: RepNode, line: string[]): number {
+  let n = root;
+  let i = 0;
+  for (const s of line) {
+    const c = n.children.find((x) => x.san === s);
+    if (!c) break;
+    n = c;
+    i++;
+  }
+  return i;
+}
+
+function clone(n: RepNode): RepNode {
+  return { san: n.san, comment: n.comment, children: n.children.map(clone) };
+}
+
+function updateRep(id: string, fn: (r: Repertoire) => Repertoire) {
+  commit({
+    ...state,
+    repertoires: state.repertoires.map((r) => (r.id === id ? { ...fn(r), updatedAt: Date.now() } : r)),
+  });
+}
+
+/* ---------- actions ---------- */
+
+export function createRepertoire(name: string, side: Side, opts: { example?: boolean } = {}): Repertoire {
+  const r: Repertoire = {
+    id: uid(),
+    name: name.trim() || (side === 'w' ? 'White repertoire' : 'Black repertoire'),
+    side,
+    root: { san: '', children: [] },
+    example: opts.example,
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+  };
+  commit({ ...state, repertoires: [...state.repertoires, r] });
+  return r;
+}
+
+export function renameRepertoire(id: string, name: string) {
+  updateRep(id, (r) => ({ ...r, name: name.trim() || r.name }));
+}
+
+export function deleteRepertoire(id: string) {
+  const training = Object.fromEntries(Object.entries(state.training).filter(([k]) => !k.startsWith(id + '|')));
+  commit({ ...state, repertoires: state.repertoires.filter((r) => r.id !== id), training });
+}
+
+/** Merge a line into a repertoire. Returns the number of new moves added. */
+export function addLine(id: string, line: string[], comments?: Record<number, string>): number {
+  const rep = state.repertoires.find((r) => r.id === id);
+  if (!rep) return 0;
+  const root = clone(rep.root);
+  let n = root;
+  let added = 0;
+  const oldLeafKey = (() => {
+    // if we're extending an existing leaf, carry its training progress over
+    const pre = storedPrefix(rep.root, line);
+    const node = findNode(rep.root, line.slice(0, pre));
+    return node && pre > 0 && !node.children.length && pre < line.length ? line.slice(0, pre).join(' ') : null;
+  })();
+  line.forEach((s, i) => {
+    let c = n.children.find((x) => x.san === s);
+    if (!c) {
+      c = { san: s, children: [] };
+      n.children.push(c);
+      added++;
+    }
+    if (comments?.[i] && !c.comment) c.comment = comments[i];
+    n = c;
+  });
+  let training = state.training;
+  if (oldLeafKey && added) {
+    const oldK = `${id}|${oldLeafKey}`;
+    if (training[oldK]) {
+      training = { ...training, [`${id}|${line.join(' ')}`]: { ...training[oldK], box: 0, due: 0, guide: true } };
+      delete training[oldK];
+    }
+  }
+  state = { ...state, training };
+  updateRep(id, (r) => ({ ...r, root }));
+  return added;
+}
+
+/** Delete the node at `path` and everything after it. */
+export function deleteBranch(id: string, path: string[]) {
+  if (!path.length) return;
+  updateRep(id, (r) => {
+    const root = clone(r.root);
+    const parent = findNode(root, path.slice(0, -1));
+    if (parent) parent.children = parent.children.filter((c) => c.san !== path[path.length - 1]);
+    return { ...r, root };
+  });
+  const prefix = `${id}|${path.join(' ')}`;
+  const training = Object.fromEntries(
+    Object.entries(state.training).filter(([k]) => !(k === prefix || k.startsWith(prefix + ' '))),
+  );
+  commit({ ...state, training });
+}
+
+export function setComment(id: string, path: string[], comment: string) {
+  updateRep(id, (r) => {
+    const root = clone(r.root);
+    const n = findNode(root, path);
+    if (n) n.comment = comment.trim() || undefined;
+    return { ...r, root };
+  });
+}
+
+/** Move a child to the front of its siblings (main line). */
+export function promoteBranch(id: string, path: string[]) {
+  updateRep(id, (r) => {
+    const root = clone(r.root);
+    const parent = findNode(root, path.slice(0, -1));
+    if (parent) {
+      const i = parent.children.findIndex((c) => c.san === path[path.length - 1]);
+      if (i > 0) parent.children.unshift(...parent.children.splice(i, 1));
+    }
+    return { ...r, root };
+  });
+}
+
+/* ---------- training ---------- */
+
+const DAY = 24 * 3600 * 1000;
+/** Spaced-repetition intervals per stage (days). */
+export const INTERVAL_DAYS = [0, 1, 3, 7, 16, 35];
+const INTERVALS = INTERVAL_DAYS.map((d) => d * DAY);
+
+export const trainKey = (repId: string, line: string[]) => `${repId}|${line.join(' ')}`;
+
+export function recordResult(repId: string, line: string[], pass: boolean) {
+  const k = trainKey(repId, line);
+  const p = state.training[k];
+  const now = Date.now();
+  const box = pass ? Math.min(5, (p?.box ?? 0) + 1) : 0;
+  const next: LineProgress = {
+    box,
+    due: pass ? now + INTERVALS[box] : now,
+    attempts: (p?.attempts ?? 0) + 1,
+    passes: (p?.passes ?? 0) + (pass ? 1 : 0),
+    streak: pass ? (p?.streak ?? 0) + 1 : 0,
+    lastResult: pass ? 'pass' : 'fail',
+    lastAt: now,
+  };
+  commit({ ...state, training: { ...state.training, [k]: next } });
+}
+
+export type Mastery = 'new' | 'struggling' | 'learning' | 'known';
+
+export function mastery(p?: LineProgress): Mastery {
+  if (!p) return 'new';
+  if (p.lastResult === 'fail') return 'struggling';
+  if (p.box >= 3) return 'known';
+  return 'learning';
+}
+
+export const MASTERY_LABEL: Record<Mastery, string> = {
+  new: 'Not trained',
+  struggling: 'Needs practice',
+  learning: 'Learning',
+  known: 'Known well',
+};
+
+export function isDue(p?: LineProgress): boolean {
+  return !p || p.due <= Date.now();
+}
+
+/* ---------- lessons ---------- */
+
+export function markChapter(openingId: string, chapterId: string, done: boolean) {
+  const cur = state.lessons[openingId] ?? { completed: [], updatedAt: 0 };
+  const completed = done
+    ? Array.from(new Set([...cur.completed, chapterId]))
+    : cur.completed.filter((c) => c !== chapterId);
+  commit({
+    ...state,
+    lessons: { ...state.lessons, [openingId]: { ...cur, completed, lastChapter: chapterId, updatedAt: Date.now() } },
+  });
+}
+
+export function visitChapter(openingId: string, chapterId: string) {
+  const cur = state.lessons[openingId] ?? { completed: [], updatedAt: 0 };
+  if (cur.lastChapter === chapterId) return;
+  commit({
+    ...state,
+    lessons: { ...state.lessons, [openingId]: { ...cur, lastChapter: chapterId, updatedAt: Date.now() } },
+  });
+}
+
+/* ---------- studies ---------- */
+
+/** Returns false if the browser refused to store it (e.g. storage full). */
+export function saveStudy(st: Study): boolean {
+  commit({ ...state, studies: [...state.studies.filter((x) => x.id !== st.id), st] });
+  return storageOk;
+}
+
+export function renameStudy(id: string, name: string) {
+  commit({ ...state, studies: state.studies.map((s) => (s.id === id ? { ...s, name: name.trim() || s.name } : s)) });
+}
+
+export function deleteStudy(id: string) {
+  commit({ ...state, studies: state.studies.filter((s) => s.id !== id) });
+}
+
+export interface TreeLike {
+  san: string;
+  comment?: string;
+  shapes?: string;
+  children: TreeLike[];
+}
+
+/** Merge a whole move tree (e.g. from a PGN) into a repertoire in one save. Returns moves added. */
+export function mergeTree(id: string, src: TreeLike, maxPlies = 80): number {
+  const rep = state.repertoires.find((r) => r.id === id);
+  if (!rep) return 0;
+  const root = clone(rep.root);
+  let added = 0;
+  const walk = (from: TreeLike, into: RepNode, depth: number) => {
+    if (depth >= maxPlies) return;
+    for (const c of from.children) {
+      let n = into.children.find((x) => x.san === c.san);
+      if (!n) {
+        n = { san: c.san, children: [] };
+        into.children.push(n);
+        added++;
+      }
+      if (c.comment && !n.comment) n.comment = c.comment;
+      if (c.shapes && !n.shapes) n.shapes = c.shapes;
+      walk(c, n, depth + 1);
+    }
+  };
+  walk(src, root, 0);
+  if (added) updateRep(id, (r) => ({ ...r, root }));
+  return added;
+}
+
+/* ---------- misc ---------- */
+
+export function markSeeded(reps: Repertoire[]) {
+  commit({ ...state, repertoires: [...state.repertoires, ...reps], seeded: true });
+}
+
+export function resetAll() {
+  commit({ ...empty(), seeded: true });
+}
+
+export function importState(s: AppState) {
+  commit({ ...empty(), ...s, version: 1 });
+}

@@ -1,0 +1,50 @@
+# Opening Trainer
+
+A web app for learning and training chess openings: browse an opening library, learn lines through
+annotated interactive lessons, build White and Black repertoires, check real master-game statistics,
+and drill your lines with spaced repetition.
+
+Also included: short/medium/long/deep line lengths (long and deep extend a line with the masters'
+most-played moves), a "play it from memory" practice round after each chapter, free exploration with
+Stockfish after a line, PGN and Lichess-study import, openings grouped by style plus a personality
+quiz, an opening-traps section, a "My games" report from Lichess/Chess.com usernames, and a Masters
+section built from top players' recent Chess.com games.
+
+## Run it
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm run build      # production build in dist/
+node scripts/validate.ts   # checks every library line and lesson move is legal
+```
+
+## How it's built
+
+- React + TypeScript (Vite), hash routing, no backend. All user data lives in `localStorage`
+  (backup/restore on the Help page).
+- Board: [Chessground](https://github.com/lichess-org/chessground) – the Lichess board, pieces and
+  arrows (**GPL-3.0**: if you distribute this app, its source must be GPL-compatible).
+- Rules: chess.js.
+- Engine: [Stockfish](https://github.com/nmrugg/stockfish.js) 19 lite, single-threaded WASM, running
+  in a Web Worker on the user's device (**GPL-3.0**, licence in `public/stockfish/COPYING.txt`).
+- Games: the public Lichess games API and the Chess.com published-data API. Usernames are only sent
+  to those two sites.
+- Statistics: the public Lichess Masters explorer (`explorer.lichess.ovh/masters`), cached for a week.
+  If it can't be reached the UI shows an error, never made-up numbers.
+
+## Content
+
+- `src/data/openings.ts` + `openings2.ts` – 33 openings with editorial 1–5 ratings (clearly labelled
+  as judgement, not statistics) and style tags (`src/data/styles.ts`).
+- `src/data/lessons.ts` + `lessons2.ts` – 56 lesson chapters. Step format `['Nf3', 'note', 'Gg1f3 Rd5']`:
+  arrows/circles with G(reen) R(ed) B(lue) Y(ellow).
+- `src/data/sources.ts` – references shown with each opening and chapter.
+- `src/data/traps.ts` – 13 opening traps, each replayed with chess.js (the mates are verified).
+- `src/data/masters.ts` – Chess.com handles for the Masters section.
+
+## Spaced repetition
+
+Each repertoire line has a stage 0–5. A clean run moves it up a stage and schedules it 1, 3, 7, 16 or
+35 days out; any mistake (or revealing the answer) resets it to stage 0 and it's due again immediately.
+Stage 3+ counts as "Known well".

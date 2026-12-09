@@ -1,0 +1,250 @@
+import { useEffect, useRef, useState } from 'react';
+import { useRoute } from './lib/router';
+import { Icon, Toasts } from './components/ui';
+import { HomePage } from './pages/Home';
+import { LibraryPage } from './pages/Library';
+import { OpeningPage } from './pages/Opening';
+import { LessonPage } from './pages/Lesson';
+import { ExplorerPage } from './pages/Explorer';
+import { RepertoirePage } from './pages/Repertoire';
+import { TrainPage } from './pages/Train';
+import { AboutPage } from './pages/About';
+import { StudiesPage, StudyPage } from './pages/Studies';
+import { MastersPage, MyGamesPage } from './pages/Games';
+import { DiscoverPage } from './pages/Discover';
+import { QuizPage } from './pages/Quiz';
+import { TrapsPage } from './pages/Traps';
+import { isDue, allLines, trainKey, useStore } from './lib/store';
+
+const NAV = [
+  { path: 'library', label: 'Library', icon: 'book' },
+  { path: 'discover', label: 'Styles', icon: 'star' },
+  { path: 'traps', label: 'Traps', icon: 'alert' },
+  { path: 'masters', label: 'Masters', icon: 'crown' },
+  { path: 'repertoire', label: 'Repertoire', icon: 'tree' },
+  { path: 'train', label: 'Train', icon: 'target' },
+];
+const MORE = [
+  { path: 'games', label: 'My games', icon: 'chart', text: 'Find your weak openings' },
+  { path: 'explorer', label: 'Explorer', icon: 'compass', text: 'Master game statistics' },
+  { path: 'studies', label: 'Studies', icon: 'layers', text: 'Import PGN & Lichess studies' },
+  { path: 'quiz', label: 'Opening quiz', icon: 'spark', text: 'Which openings suit you?' },
+  { path: 'about', label: 'Help & backup', icon: 'info', text: 'How it works, save your data' },
+];
+const MOBILE_TABS = [
+  { path: 'library', label: 'Learn', icon: 'book' },
+  { path: 'discover', label: 'Styles', icon: 'star' },
+  { path: 'repertoire', label: 'Repertoire', icon: 'tree' },
+  { path: 'train', label: 'Train', icon: 'target' },
+];
+
+function useDueCount() {
+  return useStore((s) => {
+    let n = 0;
+    for (const r of s.repertoires) for (const l of allLines(r.root)) if (isDue(s.training[trainKey(r.id, l)])) n++;
+    return n;
+  });
+}
+
+function MoreMenu({ active }: { active: string }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    window.addEventListener('mousedown', close);
+    window.addEventListener('keydown', esc);
+    window.addEventListener('hashchange', () => setOpen(false), { once: true });
+    return () => {
+      window.removeEventListener('mousedown', close);
+      window.removeEventListener('keydown', esc);
+    };
+  }, [open]);
+  const cur = MORE.find((m) => m.path === active);
+  return (
+    <div className="more" ref={ref}>
+      <button className={`more-btn ${active ? 'active' : ''}`} onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="menu">
+        <Icon name={cur?.icon ?? 'layers'} size={17} />
+        <span>{cur?.label ?? 'More'}</span>
+        <Icon name="down" size={14} />
+      </button>
+      {open && (
+        <div className="more-menu" role="menu">
+          {MORE.map((m) => (
+            <a key={m.path} role="menuitem" href={`#/${m.path}`} className={active === m.path ? 'active' : ''} onClick={() => setOpen(false)}>
+              <Icon name={m.icon} size={18} />
+              <span>
+                <strong>{m.label}</strong>
+                <span className="muted xsmall">{m.text}</span>
+              </span>
+            </a>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MobileMore({ active }: { active: boolean }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const close = () => setOpen(false);
+    window.addEventListener('hashchange', close);
+    return () => window.removeEventListener('hashchange', close);
+  }, []);
+  const items = [...NAV.filter((n) => !MOBILE_TABS.some((t) => t.path === n.path)).map((n) => ({ ...n, text: '' })), ...MORE];
+  return (
+    <>
+      <button className={active ? 'active' : ''} onClick={() => setOpen(true)} aria-haspopup="dialog">
+        <Icon name="layers" size={20} />
+        <span>More</span>
+      </button>
+      {open && (
+        <div className="sheet-backdrop" onClick={() => setOpen(false)}>
+          <div className="sheet" role="dialog" aria-label="More sections" onClick={(e) => e.stopPropagation()}>
+            <div className="sheet-grip" />
+            <a href="#/" className="sheet-item">
+              <Icon name="home" size={20} />
+              <span>Home</span>
+            </a>
+            {items.map((m) => (
+              <a key={m.path} href={`#/${m.path}`} className="sheet-item">
+                <Icon name={m.icon} size={20} />
+                <span>{m.label}</span>
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export default function App() {
+  const route = useRoute();
+  const top = route.parts[0] ?? '';
+  const due = useDueCount();
+
+  useEffect(() => {
+    const titles: Record<string, string> = {
+      '': 'Home',
+      library: 'Opening library',
+      opening: 'Opening',
+      lesson: 'Lesson',
+      explorer: 'Explorer',
+      repertoire: 'Repertoire',
+      train: 'Train',
+      about: 'About',
+      studies: 'Studies',
+      study: 'Study',
+      games: 'My games',
+      masters: 'Masters',
+      discover: 'Opening styles',
+      quiz: 'Opening quiz',
+      traps: 'Opening traps',
+    };
+    document.title = `${titles[top] ?? 'Opening Trainer'} · Opening Trainer`;
+  }, [top]);
+
+  const activeNav = top === 'opening' || top === 'lesson' ? 'library' : top === 'study' ? 'studies' : top;
+  const inMore = MORE.some((m) => m.path === activeNav);
+
+  let page;
+  switch (top) {
+    case '':
+      page = <HomePage />;
+      break;
+    case 'library':
+      page = <LibraryPage />;
+      break;
+    case 'opening':
+      page = <OpeningPage id={route.parts[1]} />;
+      break;
+    case 'lesson':
+      page = <LessonPage id={route.parts[1]} />;
+      break;
+    case 'explorer':
+      page = <ExplorerPage />;
+      break;
+    case 'repertoire':
+      page = <RepertoirePage id={route.parts[1]} />;
+      break;
+    case 'train':
+      page = <TrainPage />;
+      break;
+    case 'about':
+      page = <AboutPage />;
+      break;
+    case 'studies':
+      page = <StudiesPage />;
+      break;
+    case 'study':
+      page = <StudyPage id={route.parts[1]} />;
+      break;
+    case 'games':
+      page = <MyGamesPage />;
+      break;
+    case 'masters':
+      page = <MastersPage handle={route.parts[1]} />;
+      break;
+    case 'discover':
+      page = <DiscoverPage />;
+      break;
+    case 'traps':
+      page = <TrapsPage id={route.parts[1]} />;
+      break;
+    case 'quiz':
+      page = <QuizPage />;
+      break;
+    default:
+      page = (
+        <div className="page narrow">
+          <h1>Page not found</h1>
+          <p>
+            That address doesn’t exist. <a href="#/">Go to the home page</a>.
+          </p>
+        </div>
+      );
+  }
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <a href="#/" className="brand" aria-label="Opening Trainer home">
+          <span className="brand-mark">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
+              <rect x="2" y="2" width="9" height="9" rx="2" fill="currentColor" />
+              <rect x="13" y="13" width="9" height="9" rx="2" fill="currentColor" />
+              <rect x="13" y="2" width="9" height="9" rx="2" fill="currentColor" opacity=".35" />
+              <rect x="2" y="13" width="9" height="9" rx="2" fill="currentColor" opacity=".35" />
+            </svg>
+          </span>
+          <span className="brand-name">Opening Trainer</span>
+        </a>
+        <nav className="nav" aria-label="Main">
+          {NAV.map((n) => (
+            <a key={n.path} href={`#/${n.path}`} className={activeNav === n.path ? 'active' : ''}>
+              <Icon name={n.icon} size={17} />
+              <span>{n.label}</span>
+              {n.path === 'train' && due > 0 && <span className="badge">{due}</span>}
+            </a>
+          ))}
+          <MoreMenu active={inMore ? activeNav : ''} />
+        </nav>
+      </header>
+      <main key={top + (route.parts[1] ?? '')}>{page}</main>
+      <nav className="tabbar" aria-label="Main (mobile)">
+        {MOBILE_TABS.map((n) => (
+          <a key={n.path} href={`#/${n.path}`} className={activeNav === n.path ? 'active' : ''}>
+            <Icon name={n.icon} size={20} />
+            <span>{n.label}</span>
+            {n.path === 'train' && due > 0 && <span className="badge">{due}</span>}
+          </a>
+        ))}
+        <MobileMore active={!MOBILE_TABS.some((t) => t.path === activeNav) && top !== ''} />
+      </nav>
+      <Toasts />
+    </div>
+  );
+}
