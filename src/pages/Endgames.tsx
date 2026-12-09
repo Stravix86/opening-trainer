@@ -10,6 +10,7 @@ import { markEgSection, recordEgDrill, useStore, type EndgameProgress } from '..
 import { moverOutcome, outcome, probe, tbCovers, type TbResult } from '../lib/tablebase';
 import { TOPICS, getTopic } from '../data/endgames';
 import { CATEGORY_LABEL, LEVEL_LABEL, STAGE_LABEL, type EgCategory, type EgDrill, type EgSection, type EgTopic } from '../data/endgames/types';
+import { replyFactor } from '../lib/settings';
 
 /* =====================================================================
    Progress helpers
@@ -422,7 +423,7 @@ function SectionPlayer({ topic, section, done, onNext }: { topic: EgTopic; secti
   // play the other side's moves automatically
   useEffect(() => {
     if (finished || myTurn) return;
-    const t = setTimeout(() => setPly((p) => p + 1), ply === 0 ? 900 : 800);
+    const t = setTimeout(() => setPly((p) => p + 1), (ply === 0 ? 900 : 800) * replyFactor());
     return () => clearTimeout(t);
   }, [ply, finished, myTurn]);
 

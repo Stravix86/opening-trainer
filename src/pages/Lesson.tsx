@@ -17,6 +17,7 @@ import { markChapter, storedPrefix, useStore, visitChapter } from '../lib/store'
 import { SourceList } from './Sources';
 import { useFocusMode } from '../lib/focus';
 import { planMarks } from '../lib/planArrows';
+import { replyFactor } from '../lib/settings';
 
 const QUIZ_KEY = 'ot.lessonQuiz';
 const DEPTH_KEY = 'ot.depth';
@@ -261,7 +262,7 @@ function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; 
   useEffect(() => {
     if (!started || explore || !atFrontier || ply >= N) return;
     if (!inPre && (nextIsUser || pauseAfterUserMove)) return;
-    const t = setTimeout(advance, inPre ? 220 : practicing ? 450 : 700);
+    const t = setTimeout(advance, inPre ? 220 : (practicing ? 450 : 700) * replyFactor());
     return () => clearTimeout(t);
   }, [started, explore, atFrontier, ply, N, nextIsUser, pauseAfterUserMove, advance, inPre, practicing]);
 
