@@ -5526,3 +5526,100 @@ html, body { max-width: 100%; overflow-x: clip; }
 .mi-poor::before { content: '▼ '; }
 .mi-rare, .mi-few, .mi-drawish { background: transparent; }
 .mi-text { margin-left: 2px; }
+
+/* puzzles: rated / casual */
+.pz-controls { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.pz-controls.compact { width: 100%; gap: 6px; }
+.pz-ctl-row { display: flex; align-items: center; gap: 10px; }
+.pz-controls.compact .pz-ctl-row { width: 100%; justify-content: space-between; }
+.pz-rated-seg button { display: inline-flex; align-items: center; gap: 5px; }
+.pz-badge.casual { background: var(--surface-2); color: var(--text-2); }
+@media (max-width: 640px) {
+  .pz-go .pz-ctl-row, .pz-go .pz-ctl-row .seg { width: 100%; }
+  .pz-go .pz-ctl-row .seg button { flex: 1; justify-content: center; padding: 6px 2px; }
+  .pz-controls.compact .seg-sm button { padding: 4px 7px; }
+}
+
+/* ================= Traps (redesign) ================= */
+.traps-page { display: flex; flex-direction: column; gap: 16px; }
+.traps-page .page-head { margin-bottom: 0; }
+.traps-hero {
+  display: grid; grid-template-columns: minmax(180px, 240px) 1fr auto; align-items: center; gap: 20px;
+  border-color: color-mix(in srgb, #e5484d 45%, var(--border));
+  background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, #e5484d 14%, transparent), transparent 60%), var(--surface);
+}
+.th-progress { display: flex; flex-direction: column; gap: 6px; }
+.th-count { display: flex; align-items: baseline; gap: 6px; }
+.th-count strong { font-size: 34px; line-height: 1; font-weight: 750; }
+.th-steps { list-style: none; margin: 0; padding: 0; display: flex; gap: 8px; flex-wrap: wrap; }
+.th-steps li { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 99px; background: var(--surface-2); font-size: 13px; color: var(--text-2); }
+.th-steps li svg { color: var(--accent); flex: none; }
+.th-steps li strong { color: var(--text); font-weight: 650; }
+.th-go { white-space: nowrap; }
+.traps-filter { display: flex; }
+
+.trap-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 10px; }
+.trap-tile {
+  position: relative; display: grid; grid-template-columns: 112px 1fr; gap: 14px; align-items: center; padding: 10px; border-radius: var(--radius);
+  background: var(--surface); border: 1px solid var(--border); color: inherit; text-decoration: none;
+  transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+.trap-tile:hover { text-decoration: none; border-color: var(--border-strong); transform: translateY(-1px); box-shadow: var(--shadow); }
+.trap-tile.mate:hover { border-color: color-mix(in srgb, #e5484d 55%, var(--border)); }
+.trap-tile.win:hover { border-color: var(--accent); }
+.trap-tile * { text-decoration: none; }
+.trap-thumb { width: 112px; aspect-ratio: 1; border-radius: 6px; overflow: hidden; pointer-events: none; }
+.trap-thumb > * { width: 100% !important; }
+.trap-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding-right: 18px; }
+.trap-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.trap-name { font-size: 15.5px; }
+.trap-opening { display: flex; align-items: center; gap: 6px; }
+.trap-sum { margin: 2px 0 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.4; }
+.trap-result { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; white-space: nowrap; }
+.trap-result.mate { background: color-mix(in srgb, #e5484d 16%, transparent); color: #ff6b70; }
+.trap-result.win { background: var(--accent-soft); color: var(--accent-text); }
+.trap-status { position: absolute; top: 10px; right: 10px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; }
+.trap-status.done { background: var(--ok); color: #fff; }
+.trap-status.learned { border: 2px solid var(--accent); width: 14px; height: 14px; top: 13px; right: 13px; }
+
+/* player */
+.trap-top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; min-height: 28px; }
+.trap-top-name { flex: 1; font-weight: 650; font-size: 15px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trap-head h1 { margin: 0 0 2px; }
+.trap-head p { margin: 0; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.trap-modes { width: 100%; }
+.trap-modes button { flex: 1; justify-content: center; display: inline-flex; align-items: center; gap: 5px; }
+.trap-folds { display: flex; flex-direction: column; gap: 8px; }
+
+@media (max-width: 720px) {
+  .traps-hero { grid-template-columns: 1fr; gap: 12px; padding: 16px; }
+  .th-go { width: 100%; justify-content: center; }
+  .th-steps li { padding: 5px 9px; font-size: 12.5px; }
+  .traps-filter .seg { width: 100%; }
+  .traps-filter .seg button { flex: 1; }
+  .trap-list { grid-template-columns: 1fr; gap: 8px; }
+  .trap-tile { grid-template-columns: 84px 1fr; gap: 12px; padding: 8px; }
+  .trap-thumb { width: 84px; }
+  .trap-name { font-size: 15px; }
+  .trap-sum { -webkit-line-clamp: 1; }
+  body.focus .trap-page .trap-top { order: 0; margin-bottom: 0; }
+  body.focus .trap-page .trap-modes { order: 3; }
+  body.focus .trap-page .trap-folds { order: 5; }
+  .trap-head { display: none; }
+}
+.traps-hero .th-go { display: inline-flex; flex-direction: row; align-items: center; }
+@media (max-width: 720px) {
+  .th-steps { flex-wrap: nowrap; gap: 4px; }
+  .th-steps li { flex: 1; justify-content: center; padding: 5px 4px; font-size: 12px; }
+  .th-steps li span { white-space: nowrap; }
+}
+@media (max-width: 420px) {
+  .trap-modes button { font-size: 13px; padding-left: 4px; padding-right: 4px; white-space: nowrap; }
+  .trap-modes button svg { display: none; }
+}
+@media (max-width: 720px) {
+  body.focus .trap-page .side-col > .lesson-card { order: 2; }
+  body.focus .trap-page .side-col > .trap-modes { order: 3; }
+  body.focus .trap-page .side-col > .trap-folds { order: 5; }
+}
+@media (min-width: 721px) { .trap-top-name { visibility: hidden; } }
