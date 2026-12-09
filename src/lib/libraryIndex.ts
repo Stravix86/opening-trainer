@@ -48,6 +48,26 @@ function build() {
     addLine(o.moves.split(' '), o, undefined, undefined, true);
     for (const v of o.variations) addLine(v.moves.split(' '), o, v, undefined, true);
   }
+  // Name an opening's first two moves too (1.e4 c6 is already the Caro-Kann), so a
+  // line that leaves before the opening's defining moves still gets a name. Only when every
+  // opening passing through the position is a sub-line of one opening (1.e4 e5 stays unnamed).
+  const bases = OPENINGS.map((o) => ({ o, m: o.moves.split(' ') }));
+  for (const { m } of bases) {
+    for (let k = 2; k <= 2 && k < m.length; k++) {
+      const pre = m.slice(0, k).join(' ');
+      const through = bases.filter((b) => b.m.length > k && b.m.slice(0, k).join(' ') === pre);
+      const root = through.reduce((a, b) => (b.m.length < a.m.length ? b : a));
+      if (!through.every((b) => b.m.slice(0, root.m.length).join(' ') === root.m.join(' '))) continue;
+      const c = new Chess();
+      try {
+        m.slice(0, k).forEach((x) => c.move(x));
+      } catch {
+        continue;
+      }
+      const key = positionKey(c.fen());
+      if (!names.has(key)) names.set(key, { opening: root.o, plies: k });
+    }
+  }
   for (const l of LESSONS) {
     const o = OPENINGS.find((x) => x.id === l.openingId)!;
     for (const ch of l.chapters) addLine(ch.steps.map((s) => s.san), o, undefined, ch.title);

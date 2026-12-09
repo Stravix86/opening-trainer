@@ -12,6 +12,8 @@ import { MIN_RELIABLE_GAMES, useMasters } from '../lib/explorer';
 import { href, movesParam } from '../lib/router';
 import { useStore } from '../lib/store';
 import { SourceList } from './Sources';
+import { CourseCard } from './Courses';
+import { COURSES } from '../data/courses';
 
 type SortKey = 'default' | 'beginner' | 'theory' | 'difficulty' | 'straightforward' | 'surprise';
 
@@ -119,6 +121,7 @@ export function OpeningPage({ id }: { id?: string }) {
   };
 
   const shownSans = sans.slice(0, shown);
+  const courses = COURSES.filter((c) => c.openings.includes(opening.id)).sort((a, b) => Number(b.side === opening.side) - Number(a.side === opening.side));
   const baseLen = opening.moves.split(' ').length;
 
   return (
@@ -321,6 +324,23 @@ export function OpeningPage({ id }: { id?: string }) {
                   );
                 })}
               </ol>
+            </section>
+          )}
+
+          {courses.length > 0 && (
+            <section className="card">
+              <div className="panel-head">
+                <h2 className="h3">Free courses by strong players</h2>
+                <a href="#/courses" className="link small">
+                  All courses <Icon name="right" size={14} />
+                </a>
+              </div>
+              <p className="muted small">Studies by titled players on Lichess. Add one to your repertoire in a click.</p>
+              <div className="course-list-compact">
+                {courses.map((c) => (
+                  <CourseCard key={c.id} c={c} compact />
+                ))}
+              </div>
             </section>
           )}
 

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Chess } from 'chess.js';
 import { Board, parseShapes } from '../components/Board';
 import { useArrowKeys } from '../components/MoveList';
@@ -15,6 +15,14 @@ import { createRepertoire, deleteStudy, mergeTree, renameStudy, saveStudy, uid, 
 
 const LICHESS_STUDY = /lichess\.org\/study\/([A-Za-z0-9]{8})(?:\/([A-Za-z0-9]{8}))?/;
 
+/** A chapter that is a complete game (named players, or a very long main line) rather than opening theory. */
+function looksLikeGame(c: PgnChapter | StudyChapter): boolean {
+  const named = (k: string) => !!c.headers?.[k] && c.headers[k] !== '?' && !/^lichess/i.test(c.headers[k]);
+  let plies = 0;
+  for (let n = c.root; n.children[0]; n = n.children[0]) plies++;
+  return (named('White') && named('Black')) || plies > 50;
+}
+
 async function fetchLichessStudy(url: string): Promise<string> {
   const m = url.match(LICHESS_STUDY);
   if (!m) throw new Error('That doesn’t look like a Lichess study link (lichess.org/study/…).');
@@ -25,8 +33,9 @@ async function fetchLichessStudy(url: string): Promise<string> {
   } catch {
     throw new Error('Couldn’t reach Lichess. Check your connection, or export the PGN from Lichess and upload the file.');
   }
-  if (res.status === 404 || res.status === 403)
-    throw new Error('Lichess says this study is private or doesn’t exist. Make it public or unlisted, or export the PGN and upload it.');
+  if (res.status === 403)
+    throw new Error('Lichess won’t share this study’s moves: it is private, or its author has turned off downloads. You can still read it on Lichess.');
+  if (res.status === 404) throw new Error('Lichess says this study doesn’t exist. Check the link.');
   if (!res.ok) throw new Error(`Lichess returned an error (${res.status}). Try again, or upload the PGN file instead.`);
   return res.text();
 }
@@ -35,16 +44,19 @@ export function PgnImportDialog({
   mode,
   presetChapters,
   presetName,
+  presetLink,
   onClose,
 }: {
   mode: 'study' | 'repertoire';
   presetChapters?: PgnChapter[] | StudyChapter[];
   presetName?: string;
+  /** A Lichess study link to load straight away (used by the free-courses list). */
+  presetLink?: string;
   onClose: () => void;
 }) {
-  const [source, setSource] = useState<'file' | 'paste' | 'lichess'>('file');
+  const [source, setSource] = useState<'file' | 'paste' | 'lichess'>(presetLink ? 'lichess' : 'file');
   const [text, setText] = useState('');
-  const [link, setLink] = useState('');
+  const [link, setLink] = useState(presetLink ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [chapters, setChapters] = useState<(PgnChapter | StudyChapter)[] | null>(presetChapters ?? null);
@@ -53,7 +65,7 @@ export function PgnImportDialog({
   const fileRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
 
-  const load = (pgn: string, fileName?: string) => {
+  const load = (pgn: string, fileName?: string, knownName?: string) => {
     setError(null);
     const chs = parsePgn(pgn).filter((c) => c.moveCount > 0 || c.root.comment);
     if (!chs.length) {
@@ -61,9 +73,14 @@ export function PgnImportDialog({
       return;
     }
     setChapters(chs);
-    setPicked(new Set(chs.map((_, i) => i)));
-    setName(guessStudyName(chs, fileName));
+    // For a repertoire, leave out whole games – they'd become 40-move "lines" nobody will meet.
+    setPicked(new Set(chs.map((c, i) => (mode === 'repertoire' && looksLikeGame(c) ? -1 : i)).filter((i) => i >= 0)));
+    setName(knownName || guessStudyName(chs, fileName));
   };
+  useEffect(() => {
+    if (presetLink && !presetChapters) fromLichess(presetLink);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const readFile = async (f: File) => {
     if (f.size > 4_000_000) {
@@ -73,11 +90,11 @@ export function PgnImportDialog({
     load(await f.text(), f.name);
   };
 
-  const fromLichess = async () => {
+  const fromLichess = async (url = link) => {
     setBusy(true);
     setError(null);
     try {
-      load(await fetchLichessStudy(link.trim()));
+      load(await fetchLichessStudy(url.trim()), undefined, presetName);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -153,7 +170,7 @@ export function PgnImportDialog({
                 onKeyDown={(e) => e.key === 'Enter' && link.trim() && fromLichess()}
               />
               <p className="muted small">Public or unlisted studies only. Paste a chapter link to import just that chapter.</p>
-              <Button variant="primary" disabled={!link.trim() || busy} onClick={fromLichess}>
+              <Button variant="primary" disabled={!link.trim() || busy} onClick={() => fromLichess()}>
                 {busy ? <Spinner /> : null} Load study
               </Button>
             </>
@@ -212,6 +229,7 @@ export function PgnImportDialog({
                 <span className="grow">
                   {c.name}
                   {!isStandardStart(c.fen) && <span className="tag tag-muted">custom position</span>}
+                  {mode === 'repertoire' && looksLikeGame(c) && <span className="tag tag-muted">full game</span>}
                 </span>
                 <span className="muted xsmall nowrap">
                   {n.moves} moves{n.comments ? ` · ${n.comments} notes` : ''}
@@ -225,6 +243,9 @@ export function PgnImportDialog({
         <p className="muted small">
           {totals.moves} moves, {totals.comments} comments and {totals.shapes} positions with arrows will be imported.
         </p>
+        {mode === 'repertoire' && chapters.some(looksLikeGame) && (
+          <p className="muted small">Chapters marked “full game” are left out: a whole game isn’t a line you’ll meet again. Tick them to include them anyway.</p>
+        )}
       </div>
       {errors.length > 0 && (
         <details className="notice notice-warn small">

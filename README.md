@@ -15,6 +15,16 @@ minor-piece and queen endings → advanced ideas). Each topic has guided lessons
 wrong moves get an explanation or a live tablebase verdict) and practice drills against perfect
 defence from the Lichess tablebase. Progress and mastery are saved locally.
 
+**Free courses** (`#/courses`): 79 free opening studies on Lichess by titled players (GM, IM, FM,
+NM), found through Lichess's Staff Picks and community study lists, each checked on Lichess (public,
+author and title as shown there). Nothing is copied into this repo: a course card links to the study
+and, on request, fetches its PGN from Lichess in the learner's browser into a study or a repertoire.
+Studies whose authors disabled downloads are marked "read on Lichess".
+
+**How common is a line?** In a repertoire's Lines tab, "How common are they?" checks each line against
+the explorer (master games, or the learner's Lichess rating band when connected) and labels it by its
+least-played opponent move: Main line / Common / Occasional / Rare.
+
 ## Run it
 
 ```bash
@@ -23,6 +33,7 @@ npm run dev        # http://localhost:5173
 npm run build      # production build in dist/
 node scripts/validate.ts   # checks every library line and lesson move is legal
 node scripts/check-endgames.ts   # checks every endgame lesson move against the tablebase
+node scripts/check-popularity.ts # flags lesson/variation moves rarely played in master games
 ```
 
 ## How it's built

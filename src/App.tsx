@@ -1,3 +1,4 @@
+import { CoursesPage } from './pages/Courses';
 import { useEffect, useRef, useState } from 'react';
 import { useRoute } from './lib/router';
 import { Icon, Toasts } from './components/ui';
@@ -27,6 +28,7 @@ const NAV = [
   { path: 'train', label: 'Train', icon: 'target', text: 'Practise your saved lines from memory' },
 ];
 const MORE = [
+  { path: 'courses', label: 'Free courses', icon: 'file', text: 'Free opening studies by titled players' },
   { path: 'games', label: 'My games', icon: 'chart', text: 'Find your weak openings' },
   { path: 'explorer', label: 'Explorer', icon: 'compass', text: 'Master game statistics' },
   { path: 'studies', label: 'Studies', icon: 'layers', text: 'Import PGN & Lichess studies' },
@@ -142,6 +144,7 @@ export default function App() {
       train: 'Train',
       about: 'About',
       studies: 'Studies',
+      courses: 'Free courses',
       study: 'Study',
       games: 'My games',
       masters: 'Masters',
@@ -184,6 +187,9 @@ export default function App() {
       break;
     case 'studies':
       page = <StudiesPage />;
+      break;
+    case 'courses':
+      page = <CoursesPage />;
       break;
     case 'study':
       page = <StudyPage id={route.parts[1]} />;
