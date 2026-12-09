@@ -262,7 +262,7 @@ export default function App() {
       page = <TrapsPage id={route.parts[1]} />;
       break;
     case 'classics':
-      page = <ClassicsPage id={route.parts[1]} />;
+      page = <ClassicsPage id={route.parts[1]} sub={route.parts[2]} game={route.parts[3]} />;
       break;
     case 'quiz':
       page = <QuizPage />;
