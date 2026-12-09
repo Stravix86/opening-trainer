@@ -60,6 +60,7 @@ function Browse() {
   const canPractise = TOPICS.some((t) => topicStatus(t, progress[t.id]).started);
 
   const filtering = cat !== 'all' || level !== 0 || hideDone;
+  const [showFilters, setShowFilters] = useState(filtering);
   const nextSt = next ? topicStatus(next, progress[next.id]) : undefined;
   const nextFirst = next ? (next.sections[0] ?? next.drills[0]) : undefined;
 
@@ -110,12 +111,13 @@ function Browse() {
 
       <div className="eg-list-head">
         <h2 className="home-h2">All topics</h2>
-        <details className="eg-filter-fold" open={filtering}>
-          <summary>
-            <Icon name="sliders" size={15} /> Filter
-            {filtering && <span className="rb-due">on</span>}
-          </summary>
-          <div className="eg-filters">
+        <button className={`eg-filter-btn ${showFilters ? 'open' : ''}`} onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters}>
+          <Icon name="sliders" size={15} /> Filter
+          {filtering && <span className="rb-due">on</span>}
+        </button>
+      </div>
+      {showFilters && (
+          <div className="eg-filters eg-filters-panel">
             <div className="chips chips-scroll">
               <button className={`chip ${cat === 'all' ? 'active' : ''}`} onClick={() => setCat('all')}>
                 All topics
@@ -139,8 +141,7 @@ function Browse() {
               </label>
             </div>
           </div>
-        </details>
-      </div>
+      )}
 
       {list.length === 0 && <p className="muted">No topics match these filters.</p>}
       <div className="eg-stage-list">

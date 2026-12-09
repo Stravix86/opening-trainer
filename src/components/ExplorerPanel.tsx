@@ -134,7 +134,8 @@ export function ExplorerPanel({
     </div>
   );
 
-  if (st.status === 'loading' || st.status === 'idle')
+  const stale = st.status === 'loading' ? st.stale : undefined;
+  if ((st.status === 'loading' && !stale) || st.status === 'idle')
     return (
       <div className="explorer-panel">
         {header}
@@ -163,8 +164,9 @@ export function ExplorerPanel({
       </div>
     );
 
-  const d = st.data!;
-  if (!d.moves.length)
+  const d = st.data ?? stale!.data;
+  const shownFen = st.data ? fen : stale!.fen;
+  if (!d.moves.length && !stale)
     return (
       <div className="explorer-panel">
         {header}
@@ -180,11 +182,12 @@ export function ExplorerPanel({
     );
 
   const libSet = new Set(lib.map((m) => m.san));
-  const insights = moveInsights(d, turnOf(fen), MIN_RELIABLE_GAMES);
+  const insights = moveInsights(d, turnOf(shownFen), MIN_RELIABLE_GAMES);
+  const play = stale ? undefined : onPlay;
   return (
     <div className="explorer-panel">
       {header}
-      <table className="ex-table">
+      <table className={`ex-table ${stale ? 'is-stale' : ''}`} aria-busy={!!stale}>
         <thead>
           <tr>
             <th>Move</th>
@@ -203,10 +206,10 @@ export function ExplorerPanel({
             return (
               <Fragment key={m.uci}>
               <tr
-                className={`ex-main ${onPlay ? 'clickable' : ''} ${small ? 'small-sample' : ''}`}
-                onClick={() => onPlay?.(m.san)}
-                tabIndex={onPlay ? 0 : undefined}
-                onKeyDown={(e) => e.key === 'Enter' && onPlay?.(m.san)}
+                className={`ex-main ${play ? 'clickable' : ''} ${small ? 'small-sample' : ''}`}
+                onClick={() => play?.(m.san)}
+                tabIndex={play ? 0 : undefined}
+                onKeyDown={(e) => e.key === 'Enter' && play?.(m.san)}
               >
                 <td className="ex-move">
                   <strong>{m.san}</strong>
@@ -230,7 +233,7 @@ export function ExplorerPanel({
                 </td>
               </tr>
               {ins && (
-                <tr className={`ex-note ${onPlay ? 'clickable' : ''} ${small ? 'small-sample' : ''}`} onClick={() => onPlay?.(m.san)}>
+                <tr className={`ex-note ${play ? 'clickable' : ''} ${small ? 'small-sample' : ''}`} onClick={() => play?.(m.san)}>
                   <td colSpan={3}>
                     {ins.tags.map((t) => (
                       <span key={t} className={`mi-tag mi-${t}`}>

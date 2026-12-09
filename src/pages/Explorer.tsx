@@ -152,17 +152,16 @@ export function ExplorerPage() {
                 </Button>
               </div>
             </div>
-            <MoveList sans={line} ply={ply} onSelect={go} emptyText="Make a move on the board or pick one from the table." />
-            {line.length > 0 && (
-              <div className="btn-row" style={{ marginTop: 8 }}>
-                <Button size="sm" variant="ghost" icon="retry" onClick={() => update([], 0)}>
+            <MoveList sans={line} ply={ply} onSelect={go} emptyText="Play a move, or pick one below." />
+            {/* always rendered (disabled at the start) so the card keeps its height */}
+            <div className="btn-row" style={{ marginTop: 8 }}>
+                <Button size="sm" variant="ghost" icon="retry" onClick={() => update([], 0)} disabled={!line.length}>
                   Reset
                 </Button>
                 <LinkButton size="sm" variant="ghost" icon="external" href={lichessAnalysisUrl(fen)} target="_blank">
                   Open on Lichess
                 </LinkButton>
               </div>
-            )}
           </div>
           <div className="card tight">
             <ExplorerPanel fen={fen} onPlay={play} title="Moves played here" />

@@ -9,9 +9,12 @@ function read() {
 let current = read();
 const listeners = new Set<() => void>();
 window.addEventListener('hashchange', () => {
+  const prevPath = current.path;
   current = read();
   listeners.forEach((l) => l());
-  window.scrollTo({ top: 0 });
+  // Only a new page starts at the top. Links that just change a tab, filter or move on the same
+  // page (?for=…, ?moves=…) keep the scroll position instead of jumping.
+  if (current.path !== prevPath) window.scrollTo({ top: 0 });
 });
 
 export function useRoute() {
