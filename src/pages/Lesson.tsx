@@ -16,6 +16,7 @@ import { href, movesParam, navigate, replaceQuery, useRoute } from '../lib/route
 import { markChapter, storedPrefix, useStore, visitChapter } from '../lib/store';
 import { SourceList } from './Sources';
 import { useFocusMode } from '../lib/focus';
+import { planMarks } from '../lib/planArrows';
 
 const QUIZ_KEY = 'ot.lessonQuiz';
 const DEPTH_KEY = 'ot.depth';
@@ -85,6 +86,8 @@ function depthCap(depth: Depth, authored: number, available: number, skip: numbe
   while (cap > skip + 2 && sideAtPly(cap - 1) !== user) cap--;
   return cap;
 }
+
+const IDEA_BRUSH = ['green', 'blue', 'yellow'];
 
 export function LessonPage({ id }: { id?: string }) {
   const route = useRoute();
@@ -210,6 +213,13 @@ function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; 
   const [revealed, setRevealed] = useState(false);
   const [misses, setMisses] = useState<Record<string, number>>({});
   const [engineOn, setEngineOn] = useState(() => readLs(ENGINE_KEY, '0') === '1');
+  // End-of-line "main ideas": whose plans are shown, and which one is picked (null = all of them).
+  const [ideaSide, setIdeaSide] = useState<Side>(user);
+  const [ideaSel, setIdeaSel] = useState<number | null>(null);
+  useEffect(() => {
+    setIdeaSel(null);
+    setIdeaSide(user);
+  }, [chapter.id, line.id, phase, user]);
 
   // Only count a chapter as "where you left off" once you actually start it – just looking at a
   // lesson page shouldn't put it in "Your lessons" or the home page's Continue card.
@@ -413,9 +423,20 @@ function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; 
         .filter(([i, t]) => t && i < l.length && l.slice(0, i + 1).join(' ') === mainSteps.slice(0, i + 1).map((x) => x.san).join(' ')),
     );
 
+  // ----- main ideas (end of a line) -----
+  const showIdeas = !explore && atFrontier && (learnDone || (practiceDone && nextPracticeIdx === undefined));
+  const ideaPlans = chapter.plans[ideaSide === 'w' ? 'white' : 'black'];
+  const ideaMarks = showIdeas ? ideaPlans.map((p) => planMarks(fen, ideaSide, p)) : [];
+
   // ----- shapes -----
   let shapes: DrawShape[] = [];
-  if (!explore) {
+  if (showIdeas) {
+    shapes = ideaMarks.flatMap((ms, i) =>
+      ideaSel === null || ideaSel === i
+        ? ms.map((m) => ({ orig: m.orig as Key, dest: m.dest as Key | undefined, brush: m.opp ? 'red' : IDEA_BRUSH[i % IDEA_BRUSH.length] }))
+        : [],
+    );
+  } else if (!explore) {
     const showNotes = !practicing;
     if (!started && index === 0 && ply === 0) shapes = parseShapes(lesson.introShapes);
     else if (showNotes && justPlayed && started && !inPre) shapes = parseShapes(justPlayed.shapes);
@@ -433,6 +454,50 @@ function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; 
   const movable = explore || (!atFrontier && !practicing) || learnDone || practiceDone ? 'both' : started && nextIsUser ? user : null;
   const lastMove = lastMoveSquares(boardSans);
   const nextChapter = lesson.chapters[index + 1];
+  const ideasBlock = showIdeas && ideaPlans.length > 0 && (
+    <div className="ideas">
+      <div className="ideas-head">
+        <strong>
+          <Icon name="bulb" size={16} /> Main ideas
+        </strong>
+        <div className="seg seg-sm" role="radiogroup" aria-label="Whose plans">
+          {(['w', 'b'] as Side[]).map((s) => (
+            <button
+              key={s}
+              role="radio"
+              aria-checked={ideaSide === s}
+              className={ideaSide === s ? 'active' : ''}
+              onClick={() => {
+                setIdeaSide(s);
+                setIdeaSel(null);
+              }}
+            >
+              {sideName(s)}
+              {s === user ? ' (you)' : ''}
+            </button>
+          ))}
+        </div>
+      </div>
+      <ul className="ideas-list">
+        {ideaPlans.map((p, i) => (
+          <li key={p}>
+            <button
+              className={`idea ${ideaSel === i ? 'active' : ''} ${ideaSel !== null && ideaSel !== i ? 'dim' : ''}`}
+              aria-pressed={ideaSel === i}
+              onClick={() => setIdeaSel(ideaSel === i ? null : i)}
+            >
+              <span className={`idea-dot ${ideaMarks[i]?.length ? `c${i % IDEA_BRUSH.length}` : 'none'}`} />
+              <span>{p}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p className="muted small ideas-foot">
+        Arrows show where the pieces and pawns are heading{ideaMarks.some((ms) => ms.some((m) => m.opp)) ? '; red marks targets and the other side’s moves' : ''}. Tap an idea to see it on
+        its own.
+      </p>
+    </div>
+  );
   const pieceName = (san: string) => ({ N: 'knight', B: 'bishop', R: 'rook', Q: 'queen', K: 'king' })[san[0]] ?? (san.startsWith('O-O') ? 'king' : 'pawn');
   const practicedLines = practiceOrder.map((i) => lines[i]);
   const userPlies = practicedLines.flatMap((l) =>
@@ -631,6 +696,7 @@ function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; 
                 </div>
               </div>
             </div>
+            {ideasBlock}
             <div className="btn-row">
               {nextLearn ? (
                 <>
@@ -712,6 +778,7 @@ function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; 
                 </div>
               </div>
             </div>
+            {ideasBlock}
             <div className="btn-row">
               {firstTry === userPlies.length ? (
                 <>
