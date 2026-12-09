@@ -16,12 +16,14 @@ import { DiscoverPage } from './pages/Discover';
 import { QuizPage } from './pages/Quiz';
 import { TrapsPage } from './pages/Traps';
 import { EndgamesPage } from './pages/Endgames';
+import { PuzzlesPage } from './pages/Puzzles';
 import { isDue, allLines, trainKey, useStore } from './lib/store';
 
 const NAV = [
   { path: 'library', label: 'Library', icon: 'book', text: 'All openings, each with a guided lesson' },
   { path: 'discover', label: 'Styles', icon: 'star', text: 'Find openings that suit how you like to play' },
   { path: 'traps', label: 'Traps', icon: 'alert', text: 'Famous traps to use and to avoid' },
+  { path: 'puzzles', label: 'Puzzles', icon: 'puzzle', text: 'Tactics from easy to master level, plus the Woodpecker method' },
   { path: 'endgames', label: 'Endgames', icon: 'flag', text: 'Essential endgames, step by step' },
   { path: 'masters', label: 'Masters', icon: 'crown', text: 'Openings played by famous players' },
   { path: 'repertoire', label: 'Repertoire', icon: 'tree', text: 'Your own openings, saved in folders' },
@@ -37,6 +39,7 @@ const MORE = [
 ];
 const MOBILE_TABS = [
   { path: 'library', label: 'Learn', icon: 'book' },
+  { path: 'puzzles', label: 'Puzzles', icon: 'puzzle' },
   { path: 'endgames', label: 'Endgames', icon: 'flag' },
   { path: 'repertoire', label: 'Repertoire', icon: 'tree' },
   { path: 'train', label: 'Train', icon: 'target' },
@@ -152,6 +155,7 @@ export default function App() {
       quiz: 'Opening quiz',
       traps: 'Opening traps',
       endgames: 'Endgames',
+      puzzles: 'Puzzles',
     };
     document.title = `${titles[top] ?? 'Opening Trainer'} · Opening Trainer`;
   }, [top]);
@@ -211,6 +215,9 @@ export default function App() {
       break;
     case 'quiz':
       page = <QuizPage />;
+      break;
+    case 'puzzles':
+      page = <PuzzlesPage sub={route.parts[1]} id={route.parts[2]} />;
       break;
     default:
       page = (
