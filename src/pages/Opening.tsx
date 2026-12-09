@@ -126,7 +126,7 @@ export function OpeningPage({ id }: { id?: string }) {
           {total > 0 && (
             <div className="progress-line">
               <div className="progress">
-                <i style={{ width: `${(done / total) * 100}%` }} />
+                <i style={{ transform: `scaleX(${done / total})` }} />
               </div>
               <span className="muted small">
                 {done}/{total} chapters

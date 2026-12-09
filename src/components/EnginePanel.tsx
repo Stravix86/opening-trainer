@@ -23,7 +23,7 @@ export function EnginePanel({
       <div className="engine-head">
         <span className={`engine-score ${best && ((best.cp ?? 0) < 0 || (best.mate ?? 0) < 0) ? 'neg' : ''}`}>{formatEval(best)}</span>
         <div className="engine-bar" aria-hidden>
-          <span style={{ width: `${evalPercent(best)}%` }} />
+          <span style={{ transform: `scaleX(${evalPercent(best) / 100})` }} />
         </div>
         <span className="muted small engine-meta">
           {st.status === 'error' ? (
