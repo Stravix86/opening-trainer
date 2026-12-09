@@ -49,6 +49,13 @@ export const SOURCES: Record<string, Source> = {
     kind: 'book',
     note: 'Classic explanation of opening principles; some lines are dated but the central ideas still hold.',
   },
+  lichess_online: {
+    id: 'lichess_online',
+    title: 'Lichess opening pages (online games)',
+    url: 'https://lichess.org/opening',
+    kind: 'web',
+    note: 'Used to judge which lines are most common in online play; the explanations here are this site’s own.',
+  },
   masters: {
     id: 'masters',
     title: 'Lichess Masters opening explorer',
