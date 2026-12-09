@@ -8,6 +8,14 @@ const wiki = (id: string, title: string, slug: string): Source => ({
   note: 'Background, history and main lines. Used for orientation; strategic claims cross-checked against the books below.',
 });
 
+const weg = (id: string, title: string, slug: string): Source => ({
+  id,
+  title: `${title} (Wikipedia)`,
+  url: `https://en.wikipedia.org/wiki/${slug}`,
+  kind: 'web',
+  note: 'Background reading on the endgame idea.',
+});
+
 export const SOURCES: Record<string, Source> = {
   fco: {
     id: 'fco',
@@ -113,6 +121,48 @@ export const SOURCES: Record<string, Source> = {
   w_oldindian: wiki('w_oldindian', 'Old Indian Defense', 'Old_Indian_Defense'),
   w_nimzowitschdef: wiki('w_nimzowitschdef', 'Nimzowitsch Defence', 'Nimzowitsch_Defence'),
   w_elephant: wiki('w_elephant', 'Elephant Gambit', 'Elephant_Gambit'),
+  // ---- endgames ----
+  lichess_tb: {
+    id: 'lichess_tb',
+    title: 'Lichess endgame tablebase (Syzygy 7-piece)',
+    url: 'https://tablebase.lichess.ovh',
+    kind: 'web',
+    note: 'Exact results for every position with up to 7 pieces. Every move in the endgame lessons is checked against it.',
+  },
+  dvoretsky_em: {
+    id: 'dvoretsky_em',
+    title: "Dvoretsky's Endgame Manual",
+    author: 'Mark Dvoretsky',
+    publisher: 'Russell Enterprises, 5th ed. 2020',
+    kind: 'book',
+    note: 'The standard reference for theoretical endgames: key squares, corresponding squares, Philidor, Lucena and more.',
+  },
+  silman_ce: {
+    id: 'silman_ce',
+    title: "Silman's Complete Endgame Course",
+    author: 'Jeremy Silman',
+    publisher: 'Siles Press, 2007',
+    kind: 'book',
+    note: 'Endgame knowledge organised by rating level, from basic mates to advanced technique.',
+  },
+  w_opposition: weg('w_opposition', 'Opposition', 'Opposition_(chess)'),
+  w_keysq: weg('w_keysq', 'Key square', 'Key_square'),
+  w_triangulation: weg('w_triangulation', 'Triangulation', 'Triangulation_(chess)'),
+  w_corresponding: weg('w_corresponding', 'Corresponding squares', 'Corresponding_squares'),
+  w_zugzwang: weg('w_zugzwang', 'Zugzwang', 'Zugzwang'),
+  w_square: weg('w_square', 'Rule of the square', 'King_and_pawn_versus_king_endgame#Rule_of_the_square'),
+  w_kpk: weg('w_kpk', 'King and pawn versus king', 'King_and_pawn_versus_king_endgame'),
+  w_lucena: weg('w_lucena', 'Lucena position', 'Lucena_position'),
+  w_philidorpos: weg('w_philidorpos', 'Philidor position', 'Philidor_position'),
+  w_rookend: weg('w_rookend', 'Rook and pawn versus rook endgame', 'Rook_and_pawn_versus_rook_endgame'),
+  w_rookend2: weg('w_rookend2', 'Rook endgame', 'Rook_endgame'),
+  w_wrongbishop: weg('w_wrongbishop', 'Wrong bishop', 'Wrong_bishop'),
+  w_fortress: weg('w_fortress', 'Fortress', 'Fortress_(chess)'),
+  w_bnmate: weg('w_bnmate', 'Bishop and knight checkmate', 'Bishop_and_knight_checkmate'),
+  w_checkmate: weg('w_checkmate', 'Checkmate pattern', 'Checkmate#Basic_checkmates'),
+  w_qvp: weg('w_qvp', 'Queen versus pawn endgame', 'Queen_versus_pawn_endgame'),
+  w_retistudy: weg('w_retistudy', 'Réti endgame study', 'R%C3%A9ti_endgame_study'),
+  w_endgame: weg('w_endgame', 'Chess endgame', 'Chess_endgame'),
 };
 
 export const getSource = (id: string) => SOURCES[id];
