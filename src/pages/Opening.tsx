@@ -157,6 +157,9 @@ export function OpeningPage({ id }: { id?: string }) {
               {done === 0 ? 'Start the lesson' : done === total ? 'Review the lesson' : 'Continue the lesson'}
             </LinkButton>
           )}
+          <LinkButton size="lg" icon="play" href={href('/play', { o: opening.id })}>
+            Play it against a bot
+          </LinkButton>
           {total > 0 && (
             <div className="progress-line">
               <div className="progress">
@@ -209,6 +212,9 @@ export function OpeningPage({ id }: { id?: string }) {
                 </Button>
                 <LinkButton size="sm" variant="ghost" icon="compass" href={href('/explorer', { moves: movesParam(sans) })}>
                   Explore
+                </LinkButton>
+                <LinkButton size="sm" variant="ghost" icon="play" href={href('/play', { o: opening.id, line: sel.id })}>
+                  Play vs bot
                 </LinkButton>
               </div>
             </div>

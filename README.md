@@ -116,6 +116,22 @@ While replaying, any move other than the game move starts your own line from tha
 
 The moves are the historical record. `node scripts/checkClassics.ts` replays every game with chess.js and checks that each note and marker points at a real move. The modern games were also checked against the Lichess masters database.
 
+## Play a bot
+
+`#/play` (under More, and "Play it against a bot" on every opening, lesson and trap) lets you practise an opening against
+five bots, from Sprout (beginner) to Titan (full-strength Stockfish). The bots run on a second Stockfish worker
+(`src/lib/botEngine.ts`) so they never interfere with the analysis engine; the logic is in `src/lib/bot.ts`.
+
+- **Replies:** "Most common moves" picks moves in proportion to how often they are played in the explorer (Lichess games
+  at the bot's level when you are connected, master games otherwise). "Every variation" steers into the library's
+  variations and favours ones you haven't met yet. "One variation" follows a line you pick.
+- **Traps:** weaker bots sometimes walk into a known trap, but only along moves that are common in the explorer. You
+  are then asked to find the punishment and guided through it to "What you win".
+- **Coach:** after each of your moves the engine checks it. A blunder, mistake, inaccuracy or move out of the book
+  stops the game with a plain-English reason (a hanging piece, a fork, a mate threat, or an opening principle), the
+  better move, and buttons to take it back or see the threat. The clock pauses meanwhile.
+- **Clocks:** untimed or 3+2 up to 30+0. Results are kept on this device (`ot.play.history`).
+
 ## Sounds
 
 `src/lib/sound.ts` plays recordings of real chess pieces for moves, captures, castling and check: pieces landing on a

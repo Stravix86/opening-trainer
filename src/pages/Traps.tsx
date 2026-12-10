@@ -440,6 +440,11 @@ function TrapPlayer({ trap }: { trap: Trap }) {
                   <Button icon="plus" onClick={() => setAdding(true)}>
                     Add to repertoire
                   </Button>
+                  {trap.openingId && (
+                    <LinkButton icon="play" href={`#/play?o=${trap.openingId}&side=${trap.trapper}`}>
+                      Try it against a bot
+                    </LinkButton>
+                  )}
                 </div>
               </div>
             )}
