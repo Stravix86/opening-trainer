@@ -16,6 +16,8 @@ import { formatCount, sourceLabel, useExplorerSource, useMastersBranches, useMas
 import { href, movesParam, navigate, replaceQuery, useRoute } from '../lib/router';
 import { markChapter, storedPrefix, useStore, visitChapter } from '../lib/store';
 import { SourceList } from './Sources';
+import { IfTheyGoWrong } from '../components/IfTheyGoWrong';
+import { trapsFor } from '../data/traps';
 import { useFocusMode } from '../lib/focus';
 import { planMarks } from '../lib/planArrows';
 import { replyFactor } from '../lib/settings';
@@ -1039,6 +1041,11 @@ function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; 
               <p className="muted small">Plans describe common, well-documented approaches – not the only good moves.</p>
             </div>
           </Section>
+          {trapsFor(opening.id).length > 0 && (
+            <Section id="lesson-traps" title="If they go wrong" icon="target" summary="Traps and mistakes in this opening">
+              <IfTheyGoWrong openingId={opening.id} side={opening.side} compact />
+            </Section>
+          )}
           <Section id="lesson-sources" title="Sources" icon="book" summary={`${chapter.sources.length} references`}>
             <p className="muted small">
               Notes in this chapter are written for this site and checked against these references. Moves marked “master games” in

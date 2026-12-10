@@ -5669,7 +5669,35 @@ html { scrollbar-gutter: stable; }
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
 .ex-table { transition: opacity 0.15s ease; }
-.ex-table.is-stale { opacity: 0.45; pointer-events: none; }
+.ex-table { transition: opacity 0.25s ease, filter 0.25s ease; }
+.ex-table.is-stale { opacity: 0.45; pointer-events: none; filter: blur(1.5px) saturate(0.6); }
+/* Explorer: when the position changes, the move rows "deal in" one after another – each rises a few
+   pixels out of a soft blur – and every result bar fills from the left like a gauge. */
+.ex-deal tr {
+  animation: ex-deal-in 0.38s cubic-bezier(0.2, 0.8, 0.25, 1) both;
+  animation-delay: calc(min(var(--i, 0), 10) * 32ms);
+}
+.ex-deal tr.ex-note { animation-delay: calc(min(var(--i, 0), 10) * 32ms + 40ms); }
+.ex-deal .resultbar > span {
+  transform-origin: left center;
+  animation: ex-gauge 0.55s cubic-bezier(0.3, 0.9, 0.3, 1) both;
+  animation-delay: calc(min(var(--i, 0), 10) * 32ms + 90ms);
+}
+.ex-deal .resultbar > span + span { animation-delay: calc(min(var(--i, 0), 10) * 32ms + 150ms); }
+.ex-deal .resultbar > span + span + span { animation-delay: calc(min(var(--i, 0), 10) * 32ms + 210ms); }
+tfoot.ex-deal tr { animation-delay: 0.3s; }
+@keyframes ex-deal-in {
+  from { opacity: 0; transform: translateY(7px); filter: blur(2px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+@keyframes ex-gauge {
+  from { transform: scaleX(0); opacity: 0.4; }
+  to { transform: scaleX(1); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ex-deal tr, .ex-deal .resultbar > span { animation: none; }
+  .ex-table.is-stale { filter: none; }
+}
 .ex-loading { min-height: 220px; }
 @starting-style {
   .fold.open > .fold-wrap { grid-template-rows: 0fr; }
@@ -6328,3 +6356,18 @@ cg-board square.hl-sel { background: rgba(20, 110, 190, 0.42); }
   .an-tools-wrap.desk { display: none; }
   .an-tools-wrap.mob { display: block; }
 }
+
+/* "If they go wrong": traps and opponent mistakes for an opening */
+.igw-head { display: flex; align-items: center; gap: 6px; margin: 2px 0 6px; font-weight: 650; font-size: 14px; color: var(--ok, var(--accent-text)); }
+.igw-head.warn { color: var(--warn); margin-top: 12px; }
+.igw-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.igw-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; color: var(--text); text-decoration: none; background: var(--surface-2); }
+.igw-row:hover { background: var(--surface-3); }
+.igw-icon { flex: none; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-text); }
+.igw-icon.mate { background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad); }
+.igw-mistake { font-weight: 650; color: var(--text); }
+.igw-result { font-weight: 650; color: var(--accent-text); }
+.igw-result.mate { color: var(--bad); }
+.igw.compact .igw-row { padding: 6px 8px; }
+.trap-payoff { margin: 6px 0 4px; font-size: 14px; line-height: 1.45; }
+.trap-kind { font-size: 11px; }
