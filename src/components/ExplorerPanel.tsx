@@ -1,3 +1,4 @@
+import type React from 'react';
 import {
   MIN_RELIABLE_GAMES,
   RATING_BANDS,
@@ -199,13 +200,15 @@ export function ExplorerPanel({
             </th>
           </tr>
         </thead>
-        <tbody>
-          {d.moves.filter((m, i) => i < maxRows || insights.get(m.san)?.tags.includes('gem')).map((m) => {
+        {/* Keyed by position: a new position re-mounts the rows so they deal in one after another. */}
+        <tbody key={shownFen} className="ex-deal">
+          {d.moves.filter((m, i) => i < maxRows || insights.get(m.san)?.tags.includes('gem')).map((m, i) => {
             const small = m.total < MIN_RELIABLE_GAMES;
             const ins = insights.get(m.san);
             return (
               <Fragment key={m.uci}>
               <tr
+                style={{ '--i': i } as React.CSSProperties}
                 className={`ex-main ${play ? 'clickable' : ''} ${small ? 'small-sample' : ''}`}
                 onClick={() => play?.(m.san)}
                 tabIndex={play ? 0 : undefined}
@@ -238,7 +241,7 @@ export function ExplorerPanel({
                 </td>
               </tr>
               {ins && (
-                <tr className={`ex-note ${play ? 'clickable' : ''} ${small ? 'small-sample' : ''}`} onClick={() => play?.(m.san)}>
+                <tr style={{ '--i': i } as React.CSSProperties} className={`ex-note ${play ? 'clickable' : ''} ${small ? 'small-sample' : ''}`} onClick={() => play?.(m.san)}>
                   <td colSpan={3}>
                     {ins.tags.map((t) => (
                       <span key={t} className={`mi-tag mi-${t}`}>
@@ -253,7 +256,7 @@ export function ExplorerPanel({
             );
           })}
         </tbody>
-        <tfoot>
+        <tfoot key={`f${shownFen}`} className="ex-deal">
           <tr>
             <td>All</td>
             <td className="num">

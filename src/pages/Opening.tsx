@@ -14,6 +14,8 @@ import { useStore } from '../lib/store';
 import { SourceList } from './Sources';
 import { CourseCard } from './Courses';
 import { COURSES } from '../data/courses';
+import { IfTheyGoWrong } from '../components/IfTheyGoWrong';
+import { trapsFor } from '../data/traps';
 
 type SortKey = 'default' | 'beginner' | 'theory' | 'difficulty' | 'straightforward' | 'surprise';
 
@@ -322,6 +324,12 @@ export function OpeningPage({ id }: { id?: string }) {
                   );
                 })}
               </ol>
+            </Section>
+          )}
+
+          {trapsFor(opening.id).length > 0 && (
+            <Section id="op-traps" title="If they go wrong" icon="target" summary={`${trapsFor(opening.id).length} traps and mistakes to know`} defaultOpen>
+              <IfTheyGoWrong openingId={opening.id} side={opening.side} />
             </Section>
           )}
 

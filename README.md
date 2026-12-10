@@ -42,6 +42,7 @@ node scripts/validate.ts   # checks every library line and lesson move is legal
 node scripts/check-endgames.ts   # checks every endgame lesson move against the tablebase
 node scripts/check-popularity.ts # flags lesson/variation moves rarely played in master games
 node scripts/checkLines.ts       # checks the extra variations: legal moves, notes on real moves
+node scripts/checkTraps.ts       # checks every trap: legal, mates are mates, the mistake is the victim's move
 ```
 
 ## How it's built
@@ -67,7 +68,7 @@ node scripts/checkLines.ts       # checks the extra variations: legal moves, not
 - `src/data/lessons.ts` + `lessons2.ts` – 56 lesson chapters. Step format `['Nf3', 'note', 'Gg1f3 Rd5']`:
   arrows/circles with G(reen) R(ed) B(lue) Y(ellow).
 - `src/data/sources.ts` – references shown with each opening and chapter.
-- `src/data/traps.ts` – 13 opening traps, each replayed with chess.js (the mates are verified).
+- `src/data/traps.ts` and `src/data/punish.ts` – 29 traps and common opponent mistakes (the Fried Liver, the Tarrasch and Fishing Pole traps, the Budapest smothered mate, greedy ...b5 in the QGA and Catalan, ...Qxb2 against the London, and more). Each names the mistake, shows the punishment move by move and says what you win ("What you win"). They appear on the Traps page and in an "If they go wrong" section on each opening's page and lessons, split into ones you can set and ones to avoid. `node scripts/checkTraps.ts` replays every line with chess.js, confirms the mates and checks that the mistake is the opponent's move.
 - `src/data/masters.ts` – Chess.com handles for the Masters section.
 - `src/data/endgames/` – endgame topics. Every lesson line is verified by `scripts/check-endgames.ts`
   (each of your moves must keep the result, each listed mistake must really lose it). The 8-piece

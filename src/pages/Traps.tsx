@@ -133,6 +133,7 @@ function TrapList() {
                   <span className="muted xsmall">
                     {Math.ceil(sans.length / 2)} moves · {t.level}
                   </span>
+                  {t.kind === 'mistake' && <span className="tag trap-kind">Common mistake</span>}
                 </div>
                 <strong className="trap-name">{t.name}</strong>
                 <span className="trap-opening muted small">
@@ -389,6 +390,11 @@ function TrapPlayer({ trap }: { trap: Trap }) {
                           ? `Trap sprung – ${trap.result.toLowerCase()}!`
                           : `${trap.result}.`}
                     </strong>
+                    {trap.payoff && (
+                      <p className="trap-payoff">
+                        <strong>What you win:</strong> {trap.payoff}
+                      </p>
+                    )}
                     <div className="muted small">
                       {mode === 'play'
                         ? 'Play it again until it’s automatic, or add it to your repertoire.'
@@ -417,6 +423,11 @@ function TrapPlayer({ trap }: { trap: Trap }) {
           </div>
 
           <div className="trap-folds">
+            {trap.payoff && !done && (
+              <Section id="trap-payoff" title="What you win" icon="target" summary={shortResult(trap.result)}>
+                <p className="small no-margin">{trap.payoff}</p>
+              </Section>
+            )}
             <Section id="trap-avoid" title="How to avoid it" icon="alert" summary="If you’re on the other side">
               <p className="small no-margin">{trap.avoid}</p>
             </Section>
@@ -428,8 +439,14 @@ function TrapPlayer({ trap }: { trap: Trap }) {
                 classFor={(i) => (i === trap.mistake && (mode === 'watch' || done) ? 'mistake' : undefined)}
               />
               <p className="muted xsmall">
-                Source: <a href={`https://en.wikipedia.org/wiki/${trap.source}`} target="_blank" rel="noreferrer">Wikipedia</a>. Lines replayed
-                and checked move by move.
+                {trap.source ? (
+                  <>
+                    Background: <a href={`https://en.wikipedia.org/wiki/${trap.source}`} target="_blank" rel="noreferrer">Wikipedia</a>.{' '}
+                  </>
+                ) : (
+                  'Written for this site. '
+                )}
+                Lines replayed and checked move by move.
               </p>
             </Section>
           </div>

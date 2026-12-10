@@ -1,4 +1,5 @@
 import type { Side } from '../lib/chess';
+import { PUNISH } from './punish.ts';
 
 /**
  * Famous opening traps. Every line was replayed with chess.js; the ones
@@ -18,10 +19,16 @@ export interface Trap {
   summary: string;
   notes: Record<number, string>; // ply index → note
   avoid: string; // how the victim should play
-  source: string; // Wikipedia slug
+  source?: string; // Wikipedia slug (absent: written for this site)
+  /** What the trap actually wins, and why that matters, shown when it is sprung. */
+  payoff?: string;
+  /** Other library openings where this can happen. */
+  also?: string[];
+  /** 'mistake': a common opponent error in an opening and how to punish it. */
+  kind?: 'trap' | 'mistake';
 }
 
-export const TRAPS: Trap[] = [
+const BASE_TRAPS: Trap[] = [
   {
     id: 'scholars-mate',
     name: 'Scholar’s Mate',
@@ -40,6 +47,7 @@ export const TRAPS: Trap[] = [
     },
     avoid: 'Defend f7 with 3...g6 (attacking the queen) or 3...Qe7/Qf6. Early queen raids lose time against good defence.',
     source: "Scholar's_mate",
+    payoff: 'Checkmate on move 4 – the game is over. It works only against players who ignore threats: against ...g6 or ...Qe7 your queen becomes a target, so be ready to retreat it.',
   },
   {
     id: 'legal',
@@ -62,6 +70,7 @@ export const TRAPS: Trap[] = [
     },
     avoid: 'After 5.Nxe5, play 5...dxe5 and accept being a pawn down, or don’t let the pin become a target – 4...Nf6 is better than 4...g6.',
     source: 'L%C3%A9gal_Trap',
+    payoff: 'Checkmate with three minor pieces. If Black spots it and takes the knight instead (5...dxe5), White simply wins the g4-bishop back with Qxg4 and is a pawn up.',
   },
   {
     id: 'blackburne-shilling',
@@ -85,9 +94,11 @@ export const TRAPS: Trap[] = [
     },
     avoid: 'Answer 3...Nd4 with 4.Nxd4 exd4 5.O-O or 4.c3 – simple development leaves White better.',
     source: 'Blackburne_Shilling_Gambit',
+    payoff: 'Checkmate. If White doesn’t grab e5 and just takes on d4, Black has lost nothing but a little time – which is why the trap is so popular in blitz.',
   },
   {
     id: 'elephant',
+    also: ['qgd'],
     name: 'Elephant Trap',
     opening: 'Queen’s Gambit Declined',
     openingId: 'queens-gambit',
@@ -108,6 +119,7 @@ export const TRAPS: Trap[] = [
     },
     avoid: 'After 4...Nbd7 the d5-pawn is not really free. Just develop with e3 and Nf3.',
     source: 'Elephant_Trap',
+    payoff: 'Black wins a whole piece: the queen trade leaves Black a knight up. In this structure that is easily winning.',
   },
   {
     id: 'lasker',
@@ -129,6 +141,7 @@ export const TRAPS: Trap[] = [
     },
     avoid: 'Against the Albin, 4.Nf3 and g3 are the safe main lines; avoid an early e3.',
     source: 'Lasker_Trap',
+    payoff: 'Black promotes to a knight with check and wins a rook as well – a decisive material advantage straight out of the opening.',
   },
   {
     id: 'noahs-ark',
@@ -149,9 +162,11 @@ export const TRAPS: Trap[] = [
     },
     avoid: '8.Qxd4?? is the error. 8.Bd5 or the gambit 8.c3 avoid it.',
     source: "Noah's_Ark_Trap",
+    payoff: 'Black wins the b3-bishop for two pawns: the bishop is trapped by ...c5 and ...c4. A piece for pawns is usually enough to win.',
   },
   {
     id: 'siberian',
+    also: ['sicilian'],
     name: 'Siberian Trap',
     opening: 'Smith–Morra Gambit',
     openingId: 'smith-morra',
@@ -170,6 +185,7 @@ export const TRAPS: Trap[] = [
     },
     avoid: 'Don’t answer ...Ng4 with h3 here. Watch the c7–h2 diagonal and keep h2 covered.',
     source: 'Siberian_Trap',
+    payoff: 'Checkmate on h2. Even if White sees it, the knight on g4 and queen on c7 give Black a strong attack and the gambit pawn.',
   },
   {
     id: 'mortimer',
@@ -190,6 +206,7 @@ export const TRAPS: Trap[] = [
     },
     avoid: 'Don’t take on e5 after ...Ne7; play 5.Nc3 or 5.O-O instead.',
     source: 'Mortimer_Trap',
+    payoff: 'Black wins the e5-knight with the queen check – a clean piece up.',
   },
   {
     id: 'petrov-trap',
@@ -210,6 +227,7 @@ export const TRAPS: Trap[] = [
     },
     avoid: 'Play 3...d6 first, then ...Nxe4. After 4.Qe2, Black must play 4...Qe7.',
     source: "Petrov's_Defence",
+    payoff: 'White wins the queen for a knight with a discovered attack. That is a winning advantage.',
   },
   {
     id: 'caro-smothered',
@@ -229,6 +247,7 @@ export const TRAPS: Trap[] = [
     },
     avoid: 'After 5.Qe2, play 5...e6 or 5...Ndf6 – never 5...Ngf6.',
     source: 'Caro%E2%80%93Kann_Defence',
+    payoff: 'Checkmate on move 6 – a smothered mate, because Black’s own pieces block every escape square.',
   },
   {
     id: 'englund-trap',
@@ -250,6 +269,7 @@ export const TRAPS: Trap[] = [
     },
     avoid: 'Play 4.Qd5 or 4.Nc3 instead of 4.Bf4.',
     source: 'Englund_Gambit',
+    payoff: 'Checkmate on c1. If White avoids it, Black has usually won back the gambit pawn with active pieces.',
   },
   {
     id: 'stafford-trap',
@@ -272,6 +292,7 @@ export const TRAPS: Trap[] = [
     },
     avoid: 'Play 6.Be2 or 6.Nc3 and keep f2 covered; avoid Bg5 while ...Nxe4 ideas exist.',
     source: "Petrov's_Defence",
+    payoff: 'Checkmate. If White doesn’t take the queen, Black has won back the pawn and White’s king is stuck in the centre.',
   },
   {
     id: 'fools-mate',
@@ -290,5 +311,11 @@ export const TRAPS: Trap[] = [
     },
     avoid: 'Don’t push the f- and g-pawns early – they shelter your king.',
     source: "Fool's_mate",
+    payoff: 'Checkmate in two moves – the fastest possible. It only happens after two very weak pawn moves, but it shows why f2/f7 and the e1–h4 diagonal must be watched.',
   },
 ];
+
+export const TRAPS: Trap[] = [...BASE_TRAPS, ...PUNISH];
+
+/** Traps and mistakes that can happen in an opening (by library id). */
+export const trapsFor = (openingId: string) => TRAPS.filter((t) => t.openingId === openingId || t.also?.includes(openingId));
