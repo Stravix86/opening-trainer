@@ -6371,3 +6371,15 @@ cg-board square.hl-sel { background: rgba(20, 110, 190, 0.42); }
 .igw.compact .igw-row { padding: 6px 8px; }
 .trap-payoff { margin: 6px 0 4px; font-size: 14px; line-height: 1.45; }
 .trap-kind { font-size: 11px; }
+
+/* Traps: how often the opponent chooses each move on the way into the trap */
+.opp-share { display: flex; gap: 6px; align-items: flex-start; font-size: 0.82rem; color: var(--muted); margin: 6px 0 0; }
+.opp-share svg { flex: none; margin-top: 3px; }
+.opp-path { list-style: none; margin: 10px 0 6px; padding: 0; display: grid; gap: 6px; }
+.opp-path li { display: grid; grid-template-columns: 4.4em minmax(30px, 1fr) 4.2em 3em; gap: 8px; align-items: center; font-size: 0.85rem; }
+.opp-path .tag { justify-self: start; white-space: nowrap; }
+.opp-path li.is-mistake .mono { color: var(--bad, #d9534f); font-weight: 600; }
+.opp-bar { height: 6px; border-radius: 3px; background: var(--line, rgba(127, 127, 127, 0.2)); overflow: hidden; }
+.opp-bar > span { display: block; height: 100%; background: var(--accent); border-radius: 3px; transition: width 0.5s ease; }
+.opp-path li.is-mistake .opp-bar > span { background: var(--bad, #d9534f); }
+.opp-pct { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
