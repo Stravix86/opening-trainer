@@ -6383,3 +6383,35 @@ cg-board square.hl-sel { background: rgba(20, 110, 190, 0.42); }
 .opp-bar > span { display: block; height: 100%; background: var(--accent); border-radius: 3px; transition: width 0.5s ease; }
 .opp-path li.is-mistake .opp-bar > span { background: var(--bad, #d9534f); }
 .opp-pct { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* Play a bot */
+.play-setup { max-width: 760px; }
+.play-card { display: grid; gap: 18px; }
+.field-label { display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 6px; }
+.seg-wrap { flex-wrap: wrap; }
+.toggle-row { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.bot-grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.bot-pick { display: flex; gap: 10px; align-items: flex-start; text-align: left; padding: 10px; border-radius: 12px; border: 1px solid var(--line, rgba(127,127,127,.25)); background: transparent; color: inherit; cursor: pointer; }
+.bot-pick.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.bot-pick-text { display: flex; flex-direction: column; gap: 2px; }
+.bot-avatar { display: inline-grid; place-items: center; border-radius: 50%; flex: none; }
+.play-bar { display: flex; align-items: center; gap: 10px; padding: 6px 4px; }
+.play-bar-name { display: flex; flex-direction: column; line-height: 1.2; }
+.you-dot { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--accent); }
+.play-clock { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 700; font-size: 1.1rem; padding: 4px 10px; border-radius: 8px; background: var(--line, rgba(127,127,127,.15)); }
+.play-clock.running { background: var(--accent); color: #fff; }
+.play-clock.low.running { background: var(--bad); }
+.play-info { display: grid; gap: 12px; }
+.play-info-head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.coach-card { border-radius: 12px; padding: 12px; border: 1px solid var(--line, rgba(127,127,127,.25)); border-left: 4px solid var(--accent); }
+.coach-card.kind-blunder, .coach-card.kind-trap { border-left-color: var(--bad); }
+.coach-card.kind-mistake { border-left-color: #e5a04d; }
+.coach-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.coach-tag { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.trap-alert { border-radius: 12px; padding: 10px 12px; background: var(--bad-soft, rgba(194,65,45,.12)); }
+.trap-alert.status-done { background: rgba(95,174,90,.15); }
+.mv.mistake.current { color: #fff; background: var(--bad); }
+.trap-alert { position: relative; }
+.trap-alert.status-progress { background: rgba(95,174,90,.15); }
+.trap-alert-x { position: absolute; top: 6px; right: 6px; }
+.trap-alert.status-done p, .trap-alert.status-missed p { padding-right: 24px; }

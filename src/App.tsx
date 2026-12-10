@@ -19,6 +19,7 @@ import { ClassicsPage } from './pages/Classics';
 import { EndgamesPage } from './pages/Endgames';
 import { PuzzlesPage } from './pages/Puzzles';
 import { SettingsPage } from './pages/Settings';
+import { PlayPage } from './pages/Play';
 import { isDue, allLines, trainKey, useStore } from './lib/store';
 
 const NAV = [
@@ -32,6 +33,7 @@ const NAV = [
   { path: 'train', label: 'Train', icon: 'target', text: 'Practise your saved lines from memory' },
 ];
 const MORE = [
+  { path: 'play', label: 'Play a bot', icon: 'play', text: 'Practise openings against bots, with a coach' },
   { path: 'classics', label: 'Classic games', icon: 'king', text: 'Famous games with notes – replay them or guess the moves' },
   { path: 'courses', label: 'Free courses', icon: 'file', text: 'Free opening studies by titled players' },
   { path: 'games', label: 'My games', icon: 'chart', text: 'Find your weak openings' },
@@ -198,6 +200,7 @@ export default function App() {
       classics: 'Classic games',
       endgames: 'Endgames',
       puzzles: 'Puzzles',
+      play: 'Play a bot',
     };
     document.title = `${titles[top] ?? 'Opening Trainer'} · Opening Trainer`;
   }, [top]);
@@ -263,6 +266,9 @@ export default function App() {
       break;
     case 'classics':
       page = <ClassicsPage id={route.parts[1]} sub={route.parts[2]} game={route.parts[3]} />;
+      break;
+    case 'play':
+      page = <PlayPage />;
       break;
     case 'quiz':
       page = <QuizPage />;

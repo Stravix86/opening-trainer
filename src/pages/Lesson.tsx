@@ -734,6 +734,9 @@ function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; 
               <Button variant="ghost" icon="edit" onClick={editInRepertoire}>
                 Edit in repertoire
               </Button>
+              <LinkButton variant="ghost" icon="play" href={href('/play', { o: opening.id })}>
+                Play it against a bot
+              </LinkButton>
             </div>
             <div className="complete-foot small">
               <button className="linkish" onClick={restartLearn}>
