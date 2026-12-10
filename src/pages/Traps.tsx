@@ -9,6 +9,8 @@ import { fenAfter, formatLine, lastMoveSquares, sanSquares, sideAtPly, sideName,
 import { TRAPS, type Trap } from '../data/traps';
 import { useFocusMode } from '../lib/focus';
 import { replyFactor } from '../lib/settings';
+import { sourceLabel, useExplorerSource } from '../lib/explorer';
+import { choiceText, sharePct, useOpponentChoices } from '../lib/oppChoices';
 
 export function TrapsPage({ id }: { id?: string }) {
   const trap = id ? TRAPS.find((t) => t.id === id) : undefined;
@@ -160,6 +162,14 @@ function TrapList() {
   );
 }
 
+/** "Common path" when every opponent move before the mistake is popular. */
+function pathSummary(choices: { ply: number; share: number | null }[], mistake: number): string {
+  const before = choices.filter((c) => c.ply < mistake && c.share !== null);
+  if (!before.length) return '';
+  const min = Math.min(...before.map((c) => c.share!));
+  return min >= 0.2 ? 'Common path' : min >= 0.05 ? 'Fairly common' : 'Has a rare step';
+}
+
 function TrapPlayer({ trap }: { trap: Trap }) {
   const sans = useMemo(() => trap.moves.split(' '), [trap]);
   const N = sans.length;
@@ -172,6 +182,10 @@ function TrapPlayer({ trap }: { trap: Trap }) {
   const [flash, setFlash] = useState<Record<string, string>>({});
   const [adding, setAdding] = useState(false);
   useFocusMode(true);
+  const { src, connected } = useExplorerSource();
+  const victim: Side = trap.trapper === 'w' ? 'b' : 'w';
+  const opp = useOpponentChoices(sans, victim, trap.mistake, src);
+  const who = src.db === 'masters' ? 'masters' : 'players';
 
   const fen = fenAfter(sans.slice(0, ply));
   const interactive = mode === 'learn' || mode === 'play';
@@ -341,6 +355,15 @@ function TrapPlayer({ trap }: { trap: Trap }) {
                   {isMistake && <span className="tag tag-warn">the mistake</span>}
                 </div>
                 {note && <p>{note}</p>}
+                {(() => {
+                  const c = opp.choices.find((x) => x.ply === lastPly);
+                  const t = c && choiceText(c, isMistake, who);
+                  return t ? (
+                    <p className="opp-share">
+                      <Icon name="chart" size={13} /> {t}
+                    </p>
+                  ) : null;
+                })()}
               </div>
             )}
             {mode === 'watch' && !done && <p className="muted small">Press → or play the move shown by the arrow. The red arrow marks the mistake.</p>}
@@ -428,6 +451,46 @@ function TrapPlayer({ trap }: { trap: Trap }) {
                 <p className="small no-margin">{trap.payoff}</p>
               </Section>
             )}
+            <Section
+              id="trap-path"
+              title="How opponents walk into it"
+              icon="chart"
+              summary={pathSummary(opp.choices, trap.mistake)}
+            >
+              <p className="small muted no-margin">
+                Every move your opponent makes on the way, and how often it is chosen in {sourceLabel(src, true)}. A trap is worth
+                learning when the moves before the mistake are ones people really play.
+              </p>
+              <ol className="opp-path">
+                {sans.slice(0, trap.mistake + 1).map((san, i) => {
+                  if (sideAtPly(i) !== victim) return null;
+                  const c = opp.choices.find((x) => x.ply === i);
+                  const share = c?.share ?? null;
+                  return (
+                    <li key={i} className={i === trap.mistake ? 'is-mistake' : ''}>
+                      <span className="mono">{formatLine([san], i)}</span>
+                      <span className="opp-bar" aria-hidden>
+                        <span style={{ width: `${Math.round((share ?? 0) * 100)}%` }} />
+                      </span>
+                      <span className="opp-pct">{c ? (share === null ? 'few' : sharePct(share)) : opp.loading ? '…' : '–'}</span>
+                      <span>
+                        {i !== trap.mistake && c?.rank === 1 && share !== null && (
+                          <span className="tag" title="The most played move here">top</span>
+                        )}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
+              <p className="muted xsmall no-margin">The move in red is the mistake. “few” means too few games to count.</p>
+              {opp.error && <p className="small warn-text">{opp.error}</p>}
+              {!connected && (
+                <p className="muted xsmall no-margin">
+                  These are master games, where traps are rare. <a href="#/settings">Connect Lichess</a> to see how online players at your level
+                  play.
+                </p>
+              )}
+            </Section>
             <Section id="trap-avoid" title="How to avoid it" icon="alert" summary="If you’re on the other side">
               <p className="small no-margin">{trap.avoid}</p>
             </Section>
