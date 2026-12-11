@@ -17,6 +17,7 @@ import { COURSES } from '../data/courses';
 import { IfTheyGoWrong } from '../components/IfTheyGoWrong';
 import { trapsFor } from '../data/traps';
 
+type VarFilter = 'all' | 'beginner' | 'popular' | 'todo';
 type SortKey = 'default' | 'beginner' | 'theory' | 'difficulty' | 'straightforward' | 'surprise';
 
 type FactorKey = 'theory' | 'difficulty' | 'straightforward' | 'surprise';
@@ -78,6 +79,8 @@ export function OpeningPage({ id }: { id?: string }) {
   const progress = useStore((s) => (opening ? s.lessons[opening.id] : undefined));
   const [selId, setSelId] = useState<string>(opening?.variations[0]?.id ?? '');
   const [sort, setSort] = useState<SortKey>('default');
+  const [filter, setFilter] = useState<VarFilter>('all');
+  const [openId, setOpenId] = useState<string | null>(null);
   const [ply, setPly] = useState<number | null>(null);
   const [adding, setAdding] = useState<Variation | null>(null);
 
@@ -110,17 +113,30 @@ export function OpeningPage({ id }: { id?: string }) {
     sorted.sort((a, b) => (f.goodHigh ? b.ratings[sort] - a.ratings[sort] : a.ratings[sort] - b.ratings[sort]));
   }
 
+  const learned = (v: Variation) => !!v.chapter && !!progress?.completed.includes(v.chapter);
+  const popular = (v: Variation) => v.ratings.popularity >= 4 || v.tags.includes('Popular online');
+  const FILTERS: { key: VarFilter; label: string; test: (v: Variation) => boolean }[] = [
+    { key: 'all', label: 'All', test: () => true },
+    { key: 'beginner', label: 'Good for beginners', test: beginnerFriendly },
+    { key: 'popular', label: 'Common online', test: popular },
+    { key: 'todo', label: 'Not learned yet', test: (v) => !learned(v) },
+  ];
+  const filterTest = FILTERS.find((f) => f.key === filter)!.test;
+  const visible = sorted.filter(filterTest);
+  const learnedCount = opening.variations.filter(learned).length;
+
   const done = progress?.completed.length ?? 0;
   const total = lesson?.chapters.length ?? 0;
   const firstUndone = lesson?.chapters.find((c) => !progress?.completed.includes(c.id));
   const resumeChapter = progress?.lastChapter ?? firstUndone?.id;
 
+  // Tapping a row shows it on the board and opens it in place (tap again to close), so its buttons stay in reach.
   const selectVariation = (v: Variation) => {
     setSelId(v.id);
     setPly(null);
-    // On narrow screens the preview board is above the list – bring it into view.
-    if (window.innerWidth < 900) document.querySelector('.opening-board')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setOpenId((o) => (o === v.id ? null : v.id));
   };
+  const showOnBoard = () => document.querySelector('.opening-board')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
   const shownSans = sans.slice(0, shown);
   const courses = COURSES.filter((c) => c.openings.includes(opening.id)).sort((a, b) => Number(b.side === opening.side) - Number(a.side === opening.side));
@@ -230,10 +246,35 @@ export function OpeningPage({ id }: { id?: string }) {
             </ul>
           </Section>
 
-          <Section id="op-vars" title="Variations" icon="layers" summary={`${opening.variations.length} ways the game can go`} defaultOpen>
-            <div className="panel-head var-tools">
+          <Section
+            id="op-vars"
+            title="Variations"
+            icon="layers"
+            summary={`${opening.variations.length} lines${learnedCount ? ` · ${learnedCount} learned` : ''}`}
+            defaultOpen
+          >
+            <p className="muted small vc-intro">
+              Each variation is a different way the game can go. Tap one to see it on the board and to learn it.{' '}
+              <InfoTip>
+                <StatsExplainer />
+              </InfoTip>
+            </p>
+            <div className="var-tools">
+              {opening.variations.length > 4 && (
+                <div className="chips chips-scroll" role="group" aria-label="Show">
+                  {FILTERS.map((f) => {
+                    const n = opening.variations.filter(f.test).length;
+                    if (f.key !== 'all' && n === 0) return null;
+                    return (
+                      <button key={f.key} className={`chip ${filter === f.key ? 'active' : ''}`} onClick={() => setFilter(f.key)} aria-pressed={filter === f.key}>
+                        {f.label} <span className="chip-n">{n}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
               <label className="sort">
-                <span className="muted small">Sort by</span>
+                <span className="muted small">Sort</span>
                 <select className="select sm" value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
                   <option value="default">Main lines first</option>
                   <option value="beginner">Best for beginners</option>
@@ -244,65 +285,69 @@ export function OpeningPage({ id }: { id?: string }) {
                 </select>
               </label>
             </div>
-            <p className="muted small">
-              Every variation is a different way the game can go. Tap one to see it on the board. The labels are our
-              judgement to help you choose; the results come from real master games.{' '}
-              <InfoTip>
-                <StatsExplainer />
-              </InfoTip>
-            </p>
 
             <div className="vlist">
-              {sorted.map((v) => {
+              {visible.length === 0 && <p className="muted small">Nothing here – you’ve learned them all.</p>}
+              {visible.map((v) => {
                 const vs = v.moves.split(' ');
                 const base = Math.min(baseLen, vs.length - 1);
+                const open = openId === v.id;
+                const isLearned = learned(v);
                 return (
-                  <div
-                    key={v.id}
-                    className={`vcard ${sel?.id === v.id ? 'selected' : ''}`}
-                    onClick={() => selectVariation(v)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => e.key === 'Enter' && selectVariation(v)}
-                    aria-pressed={sel?.id === v.id}
-                  >
-                    <div className="vc-head">
-                      <strong className="vc-name">{v.name}</strong>
-                      <span className="row-gap wrap">
-                        {beginnerFriendly(v) && <Tag tone="accent">Good for beginners</Tag>}
-                        {v.chapter && (
-                          <Tag tone="muted">
-                            <Icon name="book" size={12} /> Lesson
-                          </Tag>
-                        )}
+                  <div key={v.id} className={`vcard ${sel?.id === v.id ? 'selected' : ''} ${open ? 'open' : ''}`}>
+                    <button className="vc-main" onClick={() => selectVariation(v)} aria-expanded={open}>
+                      <span className="vc-head">
+                        <span className={`chk ${isLearned ? 'done' : ''}`} aria-label={isLearned ? 'Learned' : 'Not learned yet'}>
+                          {isLearned && <Icon name="check" size={12} />}
+                        </span>
+                        <strong className="vc-name">{v.name}</strong>
+                        <Icon name="down" size={16} className="vc-chev" />
                       </span>
-                    </div>
-                    <div className="vc-moves mono small">
-                      <span className="vc-base">{formatLine(vs.slice(0, base))}</span> {formatLine(vs.slice(base), base)}
-                    </div>
-                    <p className="vc-sum small">{v.summary}</p>
-                    <div className="vc-factors">
-                      {FACTORS.map((f) => {
-                        const val = v.ratings[f.key];
-                        return (
-                          <div key={f.key} className={`vc-factor tone-${toneOf(f.goodHigh, val)}`} title={f.help}>
-                            <span className="vc-flabel">{SHORT[f.key]}</span>
-                            <span className="vc-fval">
-                              <Dots value={val} tone={toneOf(f.goodHigh, val) === 'warn' ? 'warn' : toneOf(f.goodHigh, val) === 'good' ? 'good' : 'neutral'} />
-                              {WORDS[f.key][val - 1]}
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                    <VariationResults moves={v.moves} />
-                    {v.tags.length > 0 && (
-                      <div className="row-gap wrap vc-tags">
-                        {v.tags.map((t) => (
-                          <span key={t} className="muted small">
-                            #{t}
-                          </span>
-                        ))}
+                      <span className="vc-moves mono small">
+                        <span className="vc-base">{formatLine(vs.slice(0, base))}</span> {formatLine(vs.slice(base), base)}
+                      </span>
+                      {(beginnerFriendly(v) || popular(v)) && (
+                        <span className="vc-badges">
+                          {beginnerFriendly(v) && <Tag tone="accent">Good for beginners</Tag>}
+                          {popular(v) && <Tag tone="muted">Common online</Tag>}
+                        </span>
+                      )}
+                    </button>
+                    {open && (
+                      <div className="vc-detail">
+                        <p className="small vc-full">{v.summary}</p>
+                        <div className="btn-row">
+                          {v.chapter && (
+                            <LinkButton variant="primary" size="sm" icon="play" href={href(`/lesson/${opening.id}`, { chapter: v.chapter })}>
+                              {isLearned ? 'Review this line' : 'Learn this line'}
+                            </LinkButton>
+                          )}
+                          <LinkButton size="sm" icon="play" href={href('/play', { o: opening.id, line: v.id })}>
+                            Play vs bot
+                          </LinkButton>
+                          <Button size="sm" icon="plus" onClick={() => setAdding(v)}>
+                            Add to repertoire
+                          </Button>
+                          <Button size="sm" variant="ghost" icon="eye" className="narrow-only" onClick={showOnBoard}>
+                            See the board
+                          </Button>
+                        </div>
+                        <div className="vc-factors">
+                          {FACTORS.map((f) => {
+                            const val = v.ratings[f.key];
+                            const tone = toneOf(f.goodHigh, val);
+                            return (
+                              <div key={f.key} className={`vc-factor tone-${tone}`} title={f.help}>
+                                <span className="vc-flabel">{SHORT[f.key]}</span>
+                                <span className="vc-fval">
+                                  <Dots value={val} tone={tone} />
+                                  {WORDS[f.key][val - 1]}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                        <VariationResults moves={v.moves} />
                       </div>
                     )}
                   </div>
@@ -312,7 +357,7 @@ export function OpeningPage({ id }: { id?: string }) {
           </Section>
 
           {lesson && (
-            <Section id="op-chapters" title="Lesson chapters" icon="play" summary={`${done}/${total} done`} defaultOpen>
+            <Section id="op-chapters" title="Lesson chapters" icon="play" summary={`${done}/${total} done`} defaultOpen={total <= 6}>
               <ol className="chapter-list">
                 {lesson.chapters.map((c) => {
                   const isDone = progress?.completed.includes(c.id);

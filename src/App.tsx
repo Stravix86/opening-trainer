@@ -20,7 +20,7 @@ import { EndgamesPage } from './pages/Endgames';
 import { PuzzlesPage } from './pages/Puzzles';
 import { SettingsPage } from './pages/Settings';
 import { PlayPage } from './pages/Play';
-import { isDue, allLines, trainKey, useStore } from './lib/store';
+import { readyCount, useStore } from './lib/store';
 
 const NAV = [
   { path: 'library', label: 'Library', icon: 'book', text: 'All openings, each with a guided lesson' },
@@ -85,11 +85,7 @@ function TabIcon({ name }: { name: string }) {
 }
 
 function useDueCount() {
-  return useStore((s) => {
-    let n = 0;
-    for (const r of s.repertoires) for (const l of allLines(r.root)) if (isDue(s.training[trainKey(r.id, l)])) n++;
-    return n;
-  });
+  return useStore((s) => readyCount(s.repertoires, s.training));
 }
 
 function MoreMenu({ active }: { active: string }) {

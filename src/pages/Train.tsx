@@ -12,6 +12,9 @@ import { href, parseMovesParam, replaceQuery, useRoute } from '../lib/router';
 import { useFocusMode } from '../lib/focus';
 import {
   INTERVAL_DAYS,
+  NEW_PER_KEY,
+  NEW_PER_SIZES,
+  newPerSession,
   MASTERY_LABEL,
   allLines,
   findNode,
@@ -64,6 +67,9 @@ type Row = Item & { p?: LineProgress };
 type Scope = 'all' | 'w' | 'b' | string; // 'all', a side, 'w/Folder', or a repertoire id
 const SIZE_KEY = 'ot.sessionSize';
 const SIZES = [5, 10, 20, 0] as const; // 0 = all
+const FOCUS_KEY = 'ot.train.focus';
+/** Name of the opening a line belongs to, used to learn new lines one opening at a time. */
+const groupOf = (it: Item) => nameLine(it.line)?.opening.name ?? it.repName;
 
 function scopeReps(reps: Repertoire[], scope: Scope): Repertoire[] {
   if (scope === 'all') return reps;
@@ -165,7 +171,10 @@ export function TrainPage() {
       <div className="page-head compact">
         <div>
           <h1>Train</h1>
-          <p className="lead">Play your saved moves from memory. The other side’s moves are played for you.</p>
+          <p className="lead">
+            Play your saved moves from memory; the other side’s moves are played for you. Each session brings back the lines you’ve
+            learned just before you forget them, and adds a few new ones from one opening at a time.
+          </p>
         </div>
       </div>
 
@@ -272,49 +281,132 @@ function TrainOverview({
 }) {
   const counts = { new: 0, struggling: 0, learning: 0, known: 0 } as Record<Mastery, number>;
   for (const it of items) counts[mastery(it.p)]++;
-  const queue = sessionOrder(items);
-  const next = size ? queue.slice(0, size) : queue;
-  const nextCounts = { fix: 0, review: 0, new: 0 };
-  for (const it of next) {
-    const m = mastery(it.p);
-    if (m === 'struggling') nextCounts.fix++;
-    else if (m === 'new') nextCounts.new++;
-    else nextCounts.review++;
+  const [newPer, setNewPerState] = useState<number>(newPerSession);
+  const setNewPer = (n: number) => {
+    setNewPerState(n);
+    localStorage.setItem(NEW_PER_KEY, String(n));
+  };
+  const [focusPick, setFocusPick] = useState<string | null>(() => localStorage.getItem(FOCUS_KEY));
+  const setFocus = (g: string) => {
+    setFocusPick(g);
+    localStorage.setItem(FOCUS_KEY, g);
+  };
+
+  // Lines already started come back when due; lines never trained wait until their opening is the one being learned.
+  const reviews = sessionOrder(items.filter((it) => it.p));
+  const reviewPart = size ? reviews.slice(0, size) : reviews;
+  const groups = useMemo(() => {
+    const m = new Map<string, { name: string; rows: Row[]; fresh: Row[]; started: number }>();
+    for (const it of items) {
+      const g = groupOf(it);
+      const e = m.get(g) ?? { name: g, rows: [], fresh: [], started: 0 };
+      e.rows.push(it);
+      if (it.p) e.started++;
+      else e.fresh.push(it);
+      m.set(g, e);
+    }
+    return [...m.values()];
+  }, [items]);
+  const learnable = groups.filter((g) => g.fresh.length > 0);
+  // Keep going with the opening you chose; otherwise the one you're furthest into; otherwise the first.
+  const byProgress = [...learnable].sort(
+    (x, y) => (y.started > 0 ? y.started / y.rows.length : -1) - (x.started > 0 ? x.started / x.rows.length : -1),
+  );
+  const focus = learnable.find((g) => g.name === focusPick) ?? byProgress[0];
+  // New lines come from the chosen opening; only when it runs out does the next one start.
+  const newTake: { name: string; n: number }[] = [];
+  const newPart: Row[] = [];
+  for (const g of focus ? [focus, ...byProgress.filter((x) => x !== focus)] : []) {
+    if (newPart.length >= newPer) break;
+    const take = g.fresh.slice(0, newPer - newPart.length);
+    newPart.push(...take);
+    newTake.push({ name: g.name, n: take.length });
   }
+  const next = [...reviewPart, ...newPart];
+  const fixN = reviewPart.filter((it) => mastery(it.p) === 'struggling').length;
+  const reviewN = reviewPart.length - fixN;
+  const newLeft = counts.new - newPart.length;
+
   const upcoming = items.filter((it) => it.p && !isDue(it.p)).sort((a, b) => a.p!.due - b.p!.due)[0];
   const weak = items.filter((it) => mastery(it.p) === 'struggling');
   const shuffle = <T,>(a: T[]) => a.map((x) => [Math.random(), x] as const).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
   const total = items.length;
   const SEG: Mastery[] = ['known', 'learning', 'struggling', 'new'];
   const minutes = Math.max(1, Math.round(next.length * 0.5));
+  const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
   return (
     <>
       <section className="card train-hero">
-        {queue.length > 0 ? (
-          <>
-            <div className="th-main">
-              <div className="th-text">
-                <span className="kicker">Ready now</span>
-                <div className="th-title">
-                  <span className="big-num">{queue.length}</span> line{queue.length > 1 ? 's' : ''} to practise
-                </div>
-                <div className="session-mix">
-                  {nextCounts.fix > 0 && <span className="mix m-struggling">{nextCounts.fix} to fix</span>}
-                  {nextCounts.review > 0 && <span className="mix m-learning">{nextCounts.review} to review</span>}
-                  {nextCounts.new > 0 && <span className="mix m-new">{nextCounts.new} new</span>}
-                </div>
-              </div>
-              <div className="th-go">
-                <Button variant="primary" size="lg" icon="play" onClick={() => onStart(next)}>
-                  Start {next.length < queue.length ? `${next.length} lines` : 'training'}
-                </Button>
-                <span className="muted small">
-                  About {minutes} min{queue.length > next.length ? ` · ${queue.length - next.length} more after` : ''}
-                </span>
-              </div>
+        {next.length > 0 ? (
+          <div className="th-plan">
+            <span className="kicker">Today’s session</span>
+            <ol className="th-steps-list">
+              {fixN > 0 && (
+                <li>
+                  <span className="mix m-struggling">{fixN}</span>
+                  <span>
+                    <strong>Fix {fixN === 1 ? 'a line' : 'lines'} you got wrong</strong>
+                    <span className="muted small block">They come first, while the mistake is fresh.</span>
+                  </span>
+                </li>
+              )}
+              {reviewN > 0 && (
+                <li>
+                  <span className="mix m-learning">{reviewN}</span>
+                  <span>
+                    <strong>Review {plural(reviewN, 'line')} you’ve learned</strong>
+                    <span className="muted small block">
+                      Due today, so they stick.{reviews.length > reviewPart.length ? ` ${reviews.length - reviewPart.length} more next session.` : ''}
+                    </span>
+                  </span>
+                </li>
+              )}
+              {focus && newPart.length > 0 && (
+                <li>
+                  <span className="mix m-new">{newPart.length}</span>
+                  <span className="grow">
+                    <strong>
+                      {newTake.length === 1
+                        ? `Learn ${plural(newPart.length, 'new line')} of ${focus.name}`
+                        : `Learn ${plural(newPart.length, 'new line')}: the last ${newTake[0].n} of ${focus.name}, then ${newTake
+                            .slice(1)
+                            .map((t) => `${t.n} of ${t.name}`)
+                            .join(' and ')}`}
+                    </strong>
+                    <span className="muted small block">
+                      {focus.started} of {focus.rows.length} lines in this opening started
+                      {newPart[0] ? ` · first up: ${nameLine(newPart[0].line)?.variation?.name ?? formatLine(newPart[0].line.slice(0, 6))}` : ''}
+                    </span>
+                    {learnable.length > 1 && (
+                      <label className="th-focus">
+                        <span className="muted small">Opening to learn:</span>
+                        <select className="select sm" value={focus.name} onChange={(e) => setFocus(e.target.value)}>
+                          {learnable.map((g) => (
+                            <option key={g.name} value={g.name}>
+                              {g.name} ({g.fresh.length} new)
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                  </span>
+                </li>
+              )}
+            </ol>
+            <div className="th-go">
+              <Button variant="primary" size="lg" icon="play" onClick={() => onStart(next)}>
+                Start · {plural(next.length, 'line')}
+              </Button>
+              <span className="muted small">About {minutes} min</span>
             </div>
-          </>
+            {newLeft > 0 && (
+              <p className="muted small th-later">
+                {newLeft} more new {newLeft === 1 ? 'line waits' : 'lines wait'} for later sessions. Learning a few at a time, one opening
+                at a time, is what makes them stick.
+              </p>
+            )}
+          </div>
         ) : (
           <div className="th-main">
             <div className="th-text">
@@ -337,11 +429,21 @@ function TrainOverview({
             </summary>
             <div className="th-options-body">
               <div className="th-opt">
-                <span className="small">Lines per session</span>
+                <span className="small">Reviews per session</span>
                 <div className="seg seg-sm">
                   {SIZES.map((n) => (
                     <button key={n} className={size === n ? 'active' : ''} onClick={() => setSize(n)}>
                       {n || 'All'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="th-opt">
+                <span className="small">New lines per session</span>
+                <div className="seg seg-sm">
+                  {NEW_PER_SIZES.map((n) => (
+                    <button key={n} className={newPer === n ? 'active' : ''} onClick={() => setNewPer(n)}>
+                      {n}
                     </button>
                   ))}
                 </div>
@@ -354,8 +456,8 @@ function TrainOverview({
                       Only weak lines ({weak.length})
                     </Button>
                   )}
-                  <Button size="sm" onClick={() => onStart(shuffle(items).slice(0, size || items.length))}>
-                    Random mix
+                  <Button size="sm" onClick={() => onStart(shuffle(items.filter((it) => it.p)).slice(0, size || items.length))} disabled={!items.some((it) => it.p)}>
+                    Random mix of learned lines
                   </Button>
                 </div>
               </div>
