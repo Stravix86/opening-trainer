@@ -3,12 +3,14 @@ import { connectLichess, useLichessAuth } from '../lib/lichessAuth';
 import { Board } from '../components/Board';
 import { AddToRepertoireDialog } from '../components/AddToRepertoire';
 import { Button, Dots, EmptyState, Icon, LinkButton, SideBadge, Spinner, Tag, toast } from '../components/ui';
-import { formatLine, lastMoveSquares, sideName, type Side } from '../lib/chess';
+import { fenAfter, formatLine, lastMoveSquares, sideName, type Side } from '../lib/chess';
 import { countTree, findLeaks, gamesTree, loadGames, openingStats, playerPositions, type Game, type Leak, type OpeningStat, type Site } from '../lib/games';
 import { nameLine, positionName } from '../lib/libraryIndex';
 import { getLesson } from '../data/lessons';
 import { href, movesParam, navigate } from '../lib/router';
-import { addLine, createRepertoire, mergeTree } from '../lib/store';
+import { addLine, createRepertoire, dueMistakes, mergeTree, saveMistakes, useStore } from '../lib/store';
+import { findMistakes } from '../lib/mistakes';
+import { checkRepertoire, type Deviation } from '../lib/repCheck';
 import { MASTERS, type Master } from '../data/masters';
 import { LEGENDS, type Legend } from '../data/legends';
 import { PlayerPhoto } from '../components/PlayerPhoto';
@@ -324,6 +326,198 @@ export function MyGamesPage() {
   );
 }
 
+/* ---------- your games vs your repertoire ---------- */
+
+function DeviationCard({ d }: { d: Deviation }) {
+  const n = d.games.length;
+  const fen = useMemo(() => fenAfter(d.line), [d.line]);
+  const at = formatLine([d.played], d.line.length);
+  const prep = d.expected.map((e) => formatLine([e], d.line.length)).join(' or ');
+  const last = d.games.reduce((a, g) => (g.at > a.at ? g : a), d.games[0]);
+  return (
+    <div className="leak dev-card">
+      <div className="leak-board">
+        <Board preview fen={fen} orientation={d.color} lastMove={lastMoveSquares(d.line)} />
+      </div>
+      <div className="leak-body">
+        <div className="mono xsmall muted">{d.line.length ? formatLine(d.line) : 'Starting position'}</div>
+        {d.who === 'you' ? (
+          <p className="small">
+            <Tag tone="warn">You left your prep</Tag> You played <span className="mono strong bad-text">{at}</span>
+            {n > 1 ? ` in ${n} games` : ''}; your repertoire <em>{d.repName}</em> has <span className="mono strong ok-text">{prep}</span>.
+          </p>
+        ) : (
+          <p className="small">
+            <Tag tone="accent">Not in your prep</Tag> Your opponent played <span className="mono strong">{at}</span>
+            {n > 1 ? ` in ${n} games` : ''}. <em>{d.repName}</em> only covers <span className="mono">{prep}</span> here.
+          </p>
+        )}
+        <div className="btn-row">
+          {d.who === 'you' ? (
+            <LinkButton size="sm" variant="primary" icon="play" href={href('/train', { rep: d.repId, line: movesParam([...d.line, d.expected[0]]) })}>
+              Drill your line
+            </LinkButton>
+          ) : (
+            <LinkButton size="sm" variant="primary" icon="plus" href={href(`/repertoire/${d.repId}`, { line: movesParam([...d.line, d.played]) })}>
+              Add your reply
+            </LinkButton>
+          )}
+          <LinkButton size="sm" variant="ghost" icon="compass" href={href('/explorer', { moves: movesParam([...d.line, d.played]), side: d.color })}>
+            Explore
+          </LinkButton>
+          <a className="btn btn-ghost btn-sm" href={last.url} target="_blank" rel="noreferrer">
+            <Icon name="external" size={15} /> Game
+          </a>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function RepertoireCheck({ games }: { games: Game[] }) {
+  const reps = useStore((s) => s.repertoires);
+  const r = useMemo(() => checkRepertoire(games, reps), [games, reps]);
+  const [all, setAll] = useState(false);
+  if (!reps.some((x) => x.root.children.length))
+    return (
+      <section className="card">
+        <h2 className="h3">
+          <Icon name="tree" size={18} /> Your games vs your repertoire
+        </h2>
+        <p className="muted small">Save an opening to your repertoire and this shows where your games leave it – and whether it was you or your opponent.</p>
+      </section>
+    );
+  const shown = all ? r.deviations.slice(0, 30) : r.deviations.slice(0, 5);
+  return (
+    <section className="card">
+      <h2 className="h3">
+        <Icon name="tree" size={18} /> Your games vs your repertoire
+      </h2>
+      {r.checked === 0 ? (
+        <p className="muted small">
+          None of these games used your repertoire{r.other ? ` – in ${r.other} you started with a different opening` : ''}.
+        </p>
+      ) : (
+        <>
+          <div className="rep-check-stats">
+            <span>
+              <strong>{pctText(r.followed / r.checked)}</strong> <span className="muted small">games stayed in prep</span>
+            </span>
+            <span>
+              <strong>{r.youLeft}</strong> <span className="muted small">times you left it</span>
+            </span>
+            <span>
+              <strong>{r.theyLeft}</strong> <span className="muted small">times they left it</span>
+            </span>
+            <span>
+              <strong>{r.avgDepth.toFixed(1)}</strong> <span className="muted small">your moves from prep (avg)</span>
+            </span>
+          </div>
+          <p className="muted small">
+            {r.checked} games checked{r.other ? ` (${r.other} more were other openings)` : ''}. Most common first: drill the lines you forget, and add replies
+            to the moves your opponents actually play.
+          </p>
+          {shown.map((d) => (
+            <DeviationCard key={d.key} d={d} />
+          ))}
+          {r.deviations.length > 5 && (
+            <button className="linkish small" onClick={() => setAll(!all)}>
+              {all ? 'Show fewer' : `Show ${Math.min(30, r.deviations.length) - 5} more`}
+            </button>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+/* ---------- your own mistakes, as puzzles ---------- */
+
+const SCAN_SIZES = [20, 50, 100];
+
+function MistakeFinder({ games }: { games: Game[] }) {
+  const saved = useStore((s) => s.mistakes);
+  const [size, setSize] = useState(20);
+  const [progress, setProgress] = useState<[number, number] | null>(null);
+  const [result, setResult] = useState<{ found: number; added: number; games: number } | null>(null);
+  const [err, setErr] = useState('');
+  const abort = useRef<AbortController | null>(null);
+  useEffect(() => () => abort.current?.abort(), []);
+  const run = async () => {
+    abort.current?.abort();
+    const ctrl = new AbortController();
+    abort.current = ctrl;
+    setErr('');
+    setResult(null);
+    setProgress([0, 1]);
+    try {
+      const n = Math.min(size, games.length);
+      const found = await findMistakes(games, { games: n, signal: ctrl.signal, onProgress: (a, b) => setProgress([a, b]) });
+      const added = saveMistakes(found);
+      setResult({ found: found.length, added, games: n });
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError') setErr((e as Error).message);
+    } finally {
+      if (!ctrl.signal.aborted) setProgress(null);
+    }
+  };
+  const due = dueMistakes(saved).length;
+  return (
+    <section className="card">
+      <div className="panel-head">
+        <h2 className="h3">
+          <Icon name="retry" size={18} /> Retry your mistakes
+        </h2>
+        {saved.length > 0 && (
+          <LinkButton size="sm" variant={due ? 'primary' : 'ghost'} icon="play" href="#/games/mistakes">
+            {due ? `Retry ${due}` : `${saved.length} saved`}
+          </LinkButton>
+        )}
+      </div>
+      <p className="muted small">
+        Stockfish checks your moves in your latest games, right here on your device, and saves each position where your move threw away a good part of
+        your chances. Then you get to find the better move – and the position keeps coming back until you do.
+      </p>
+      {progress ? (
+        <div className="loading-row">
+          <Spinner /> Checking position {Math.min(progress[0] + 1, progress[1])} of {progress[1]}…
+          <button className="linkish small" onClick={() => abort.current?.abort()}>
+            Stop
+          </button>
+        </div>
+      ) : (
+        <div className="btn-row">
+          <select className="select select-sm" value={size} onChange={(e) => setSize(+e.target.value)} aria-label="How many games to check">
+            {SCAN_SIZES.map((n) => (
+              <option key={n} value={n}>
+                Last {n} games
+              </option>
+            ))}
+          </select>
+          <Button variant={saved.length ? 'secondary' : 'primary'} icon="search" onClick={run}>
+            Find my mistakes
+          </Button>
+        </div>
+      )}
+      {err && <p className="bad-text small">{err}</p>}
+      {result && (
+        <p className="small">
+          {result.found === 0 ? (
+            <span className="ok-text">No clear mistakes in the opening moves of your last {result.games} games. </span>
+          ) : (
+            <>
+              Found <strong>{result.found}</strong> {result.found === 1 ? 'mistake' : 'mistakes'} in {result.games} games
+              {result.added < result.found ? ` (${result.added} new)` : ''}.{' '}
+              <a href="#/games/mistakes">Retry them now →</a>
+            </>
+          )}
+        </p>
+      )}
+      <p className="muted xsmall">Only the first 15 or so moves of each game are downloaded, so this finds opening and early-middlegame mistakes.</p>
+    </section>
+  );
+}
+
 function Report({ games, who, errors }: { games: Game[]; who: string; errors: string[] }) {
   const stats = useMemo(() => openingStats(games), [games]);
   const [side, setSide] = useState<Side>('w');
@@ -370,6 +564,9 @@ function Report({ games, who, errors }: { games: Game[]; who: string; errors: st
           <span className="muted small">score as Black ({asB.length})</span>
         </div>
       </div>
+
+      {who === 'You' && <RepertoireCheck games={games} />}
+      {who === 'You' && <MistakeFinder games={games} />}
 
       <section className="card">
         <h2 className="h3">

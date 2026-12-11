@@ -3,7 +3,7 @@ import { AREA_PIECE, Button, Icon, PieceIcon } from '../components/ui';
 import { TimerPill, clockText } from '../components/TimerPill';
 import { achievements } from '../lib/achievements';
 import { useActivities } from '../lib/resume';
-import { readyCount, useStore, getState } from '../lib/store';
+import { dueMistakes, readyCount, useStore, getState } from '../lib/store';
 import {
   AREAS,
   AREA_LABEL,
@@ -68,6 +68,7 @@ export function TrainHub() {
   const ready = readyCount(s.repertoires, s.training);
   const lines = s.repertoires.reduce((a, r) => a + (r.root.children.length ? 1 : 0), 0);
   const pzDue = dueReviews(s.puzzles).length;
+  const mkDue = dueMistakes(s.mistakes).length;
   const egNext = TOPICS.find((t) => !topicStatus(t, s.endgames[t.id]).mastered);
   const egDone = TOPICS.filter((t) => topicStatus(t, s.endgames[t.id]).mastered).length;
   const today = todaySeconds(log);
@@ -130,14 +131,16 @@ export function TrainHub() {
       area: 'review',
       icon: 'chart',
       title: 'Check your games',
-      text: 'Load your Lichess or Chess.com games and see where your openings go wrong compared with masters.',
-      href: '#/games',
-      status: 'Opening mistakes',
+      text: 'Load your Lichess or Chess.com games, see where they leave your repertoire, and retry your own mistakes.',
+      href: mkDue ? '#/games/mistakes' : '#/games',
+      status: mkDue ? `${mkDue} of your mistakes to retry` : s.mistakes.length ? `${s.mistakes.length} mistakes saved` : 'Opening mistakes',
+      hot: mkDue > 0,
+      more: s.mistakes.length ? [{ label: 'Check more games', href: '#/games' }] : undefined,
     },
   ];
 
-  // One clear suggestion: lines due first, then puzzle misses, then tactics.
-  const suggest = ready > 0 ? cards[0] : pzDue > 0 ? { ...cards[1], href: '#/puzzles/play?mode=review' } : cards[1];
+  // One clear suggestion: lines due first, then mistakes from your games, then puzzle misses, then tactics.
+  const suggest = ready > 0 ? cards[0] : mkDue > 0 ? cards[5] : pzDue > 0 ? { ...cards[1], href: '#/puzzles/play?mode=review' } : cards[1];
 
   return (
     <div className="page train-hub">
