@@ -9,6 +9,8 @@ import { WC_MATCHES, type WcGame, type WcMatch } from '../data/worldChampionship
 import { playerWiki } from '../data/players';
 import { PlayerPhoto } from '../components/PlayerPhoto';
 import { useFocusMode } from '../lib/focus';
+import { SessionBar } from '../components/SessionBar';
+import { noteActivity, readResume, writeResume } from '../lib/resume';
 import { formatEval, useEngine } from '../lib/engine';
 import { playSound } from '../lib/sound';
 import { replyFactor } from '../lib/settings';
@@ -110,13 +112,21 @@ export function ClassicPlayer({ game, nav }: { game: Classic; nav?: PlayerNav })
     return m;
   }, [game]);
   const brilliant = useMemo(() => new Set((game.brilliant ?? []).map(plyOf)), [game]);
-  const [mode, setMode] = useState<'replay' | 'guess'>('replay');
-  const [ply, setPly] = useState(0);
+  // Keep your place in the game (move, mode and guessing score) if you leave and come back.
+  type Snap = { mode: 'replay' | 'guess'; ply: number; score: { first: number; total: number } };
+  const [saved] = useState(() => readResume<Snap>(`classic|${game.id}`, 14 * 86400000));
+  const [mode, setMode] = useState<'replay' | 'guess'>(saved?.mode ?? 'replay');
+  const [ply, setPly] = useState(saved?.ply ?? 0);
   const [orientation, setOrientation] = useState<Side>(winner);
   const [auto, setAuto] = useState(false);
   // Guess the move: misses on the current move, and the score so far.
   const [tries, setTries] = useState(0);
-  const [score, setScore] = useState({ first: 0, total: 0 });
+  const [score, setScore] = useState(saved?.score ?? { first: 0, total: 0 });
+  useEffect(() => {
+    if (ply === 0 && !score.total) return;
+    writeResume<Snap>(`classic|${game.id}`, { mode, ply, score });
+    noteActivity({ kind: 'classic', title: `${mode === 'guess' ? 'Guess the move' : 'Classic game'}: ${game.name}`, detail: `Move ${Math.ceil(ply / 2) || 1}`, href: location.hash });
+  }, [mode, ply, score, game]);
   const [flash, setFlash] = useState<Record<string, string>>({});
   // Replay: your own moves tried from the current position ("what if…?").
   const [alt, setAlt] = useState<string[]>([]);
@@ -246,11 +256,7 @@ export function ClassicPlayer({ game, nav }: { game: Classic; nav?: PlayerNav })
 
   return (
     <div className="page lesson-page trap-page classic-page">
-      <div className="trap-top">
-        <a href={nav?.back.href ?? '#/classics'} className="link small">
-          <Icon name="left" size={15} /> {nav?.back.label ?? 'Classics'}
-        </a>
-        <span className="trap-top-name">{game.name}</span>
+      <SessionBar title={game.name} detail={`${mode === 'guess' ? `Guess the move · ${score.first}/${score.total}` : 'Replay'} · move ${Math.ceil(ply / 2) || 1} of ${Math.ceil(N / 2)}`} progress={ply / N} endHref={nav?.back.href ?? '#/classics'}>
         {nav && (
           <span className="classic-nav">
             <a href={nav.prev ?? undefined} className={`icon-btn ${nav.prev ? '' : 'disabled'}`} aria-label="Previous game">
@@ -262,7 +268,7 @@ export function ClassicPlayer({ game, nav }: { game: Classic; nav?: PlayerNav })
           </span>
         )}
         <span className="trap-result win">{resultText(game.result)}</span>
-      </div>
+      </SessionBar>
       <div className="board-layout">
         <div className="board-col">
           <PlayerBar game={game} side={orientation === 'w' ? 'b' : 'w'} toMove={(!done || exploring) && sideAtPly(cur.length) === (orientation === 'w' ? 'b' : 'w')} />

@@ -6,6 +6,8 @@ import { EnginePanel } from '../components/EnginePanel';
 import { Button, EmptyState, Icon, LinkButton, Modal, SideBadge, Spinner, Tabs, toast } from '../components/ui';
 import { formatLine, sideAtPly, sideName, type Side } from '../lib/chess';
 import { useFocusMode } from '../lib/focus';
+import { SessionBar } from '../components/SessionBar';
+import { noteActivity, readResume, writeResume } from '../lib/resume';
 import { countNodes, guessStudyName, isStandardStart, NAG_TEXT, parsePgn, type PgnChapter, type PgnNode } from '../lib/pgn';
 import { navigate, replaceQuery, useRoute } from '../lib/router';
 import { createRepertoire, deleteStudy, mergeTree, renameStudy, saveStudy, uid, useStore, type Study, type StudyChapter } from '../lib/store';
@@ -468,7 +470,13 @@ export function StudyPage({ id }: { id?: string }) {
 
 function StudyViewer({ study, chIdx }: { study: Study; chIdx: number }) {
   const ch = study.chapters[chIdx];
-  const [path, setPath] = useState<number[]>([]);
+  // Keep your place in the chapter if you leave and come back.
+  const pathKey = `study|${study.id}|${chIdx}`;
+  const [path, setPath] = useState<number[]>(() => readResume<number[]>(pathKey, 30 * 86400000) ?? []);
+  useEffect(() => {
+    writeResume(pathKey, path);
+    noteActivity({ kind: 'study', title: `Study: ${study.name}`, detail: ch.name, href: location.hash });
+  }, [path, pathKey, study.name, ch.name]);
   const [orientation, setOrientation] = useState<Side>(ch.orientation);
   const [adding, setAdding] = useState<null | 'chapter' | 'all'>(null);
   const [engine, setEngine] = useState(false);
@@ -542,11 +550,7 @@ function StudyViewer({ study, chIdx }: { study: Study; chIdx: number }) {
 
   return (
     <div className="page lesson-page study-page">
-      <nav className="crumbs" aria-label="Breadcrumb">
-        <a href="#/studies">Studies</a>
-        <Icon name="right" size={14} />
-        <span>{study.name}</span>
-      </nav>
+      <SessionBar title={study.name} detail={ch.name} endHref="#/studies" endLabel="Close study" />
       <div className="board-layout">
         <div className="board-col">
           <Board fen={fen} orientation={orientation} movable="both" onMove={onMove} lastMove={lastMove} shapes={shapes} />

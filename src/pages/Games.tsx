@@ -104,7 +104,7 @@ function ImportFromGames({ games, who, defaultName }: { games: Game[]; who: stri
     const tree = trees[side];
     const r = createRepertoire(defaultName(side), side);
     const added = mergeTree(r.id, tree);
-    toast(`Created “${r.name}” with ${added} moves`, { action: { label: 'Train it', href: href('/train', { rep: r.id }) } });
+    toast(`Created “${r.name}” with ${added} moves`, { action: { label: 'Train it', href: href('/train/lines', { rep: r.id }) } });
     navigate(`/repertoire/${r.id}`);
   };
   return (
@@ -480,7 +480,7 @@ function LegendProfile({ legend }: { legend: Legend }) {
       lines.forEach((l) => addLine(rep.id, l));
       made.push(rep.name);
     }
-    toast(`Created ${made.join(' and ')}`, { action: { label: 'Train it', href: '#/train' } });
+    toast(`Created ${made.join(' and ')}`, { action: { label: 'Train it', href: '#/train/lines' } });
   };
   const levels = groups.flatMap((g) => g.entries.map((e) => e.variation.ratings.difficulty));
   const avg = levels.reduce((a, b) => a + b, 0) / (levels.length || 1);

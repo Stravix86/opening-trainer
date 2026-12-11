@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { SessionBar } from '../components/SessionBar';
+import { clearResume, endActivity, noteActivity, readResume, writeResume } from '../lib/resume';
 import { Chess } from 'chess.js';
 import type { Key } from '@lichess-org/chessground/types';
 import type { DrawShape } from '@lichess-org/chessground/draw';
@@ -79,9 +81,21 @@ function saveResult(p: Played) {
   }
 }
 
+interface SavedGame {
+  setup: Setup;
+  sans: string[];
+  notes: CoachNote[];
+  clock: { w: number; b: number; inc: number } | null;
+}
+const GAME_KEY = 'play';
+
 export function PlayPage() {
   const route = useRoute();
+  // An unfinished game comes back as you left it – unless you came here to start something specific.
+  const [saved, setSaved] = useState(() => readResume<SavedGame>(GAME_KEY, 7 * 86400000));
+  const autoResume = useRef(!!saved && !route.query.get('o'));
   const [setup, setSetup] = useState<Setup>(() => {
+    if (autoResume.current && saved) return saved.setup;
     const s = readSetup();
     const o = route.query.get('o');
     const op = o ? OPENINGS.find((x) => x.id === o) : undefined;
@@ -95,7 +109,14 @@ export function PlayPage() {
     if (side === 'w' || side === 'b') s.side = side;
     return s;
   });
-  const [game, setGame] = useState(0);
+  const [game, setGame] = useState(autoResume.current ? 1 : 0);
+  const [resumeWith, setResumeWith] = useState<SavedGame | null>(autoResume.current ? saved : null);
+  const discard = () => {
+    clearResume(GAME_KEY);
+    endActivity('play');
+    setSaved(null);
+    setResumeWith(null);
+  };
   useEffect(() => {
     try {
       localStorage.setItem(SETUP_KEY, JSON.stringify(setup));
@@ -105,8 +126,64 @@ export function PlayPage() {
   }, [setup]);
   useEffect(() => () => shutdownBot(), []);
 
-  if (!game) return <SetupView setup={setup} onChange={setSetup} onStart={() => setGame(1)} />;
-  return <Game key={game} setup={setup} onRematch={() => setGame((g) => g + 1)} onSettings={() => setGame(0)} />;
+  if (!game)
+    return (
+      <>
+        {saved && (
+          <div className="page play-resume-wrap">
+            <div className="card resume-card">
+              <Icon name="play" size={18} />
+              <span className="grow">
+                <strong>You have an unfinished game vs {botById(saved.setup.botId).name}</strong>
+                <span className="muted small block">
+                  {saved.sans.length} moves played{saved.setup.openingId ? ` · ${getBook(saved.setup.openingId)?.name ?? ''}` : ''}
+                </span>
+              </span>
+              <span className="btn-row">
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => {
+                    setSetup(saved.setup);
+                    setResumeWith(saved);
+                    setGame((g) => g + 1);
+                  }}
+                >
+                  Resume
+                </Button>
+                <Button size="sm" variant="ghost" onClick={discard}>
+                  Discard
+                </Button>
+              </span>
+            </div>
+          </div>
+        )}
+        <SetupView
+          setup={setup}
+          onChange={setSetup}
+          onStart={() => {
+            discard();
+            setGame((g) => g + 1);
+          }}
+        />
+      </>
+    );
+  return (
+    <Game
+      key={game}
+      setup={setup}
+      initial={resumeWith}
+      onRematch={() => {
+        discard();
+        setGame((g) => g + 1);
+      }}
+      onSettings={() => {
+        setSaved(readResume<SavedGame>(GAME_KEY, 7 * 86400000));
+        setResumeWith(null);
+        setGame(0);
+      }}
+    />
+  );
 }
 
 /* ------------------------------------------------------------------ */
@@ -320,7 +397,7 @@ const KIND_LABEL: Record<CoachNote['kind'], string> = {
   trap: 'Trap!',
 };
 
-function Game({ setup, onRematch, onSettings }: { setup: Setup; onRematch: () => void; onSettings: () => void }) {
+function Game({ setup, initial, onRematch, onSettings }: { setup: Setup; initial?: SavedGame | null; onRematch: () => void; onSettings: () => void }) {
   const bot = botById(setup.botId);
   const me = setup.side;
   const botSide: Side = me === 'w' ? 'b' : 'w';
@@ -328,17 +405,17 @@ function Game({ setup, onRematch, onSettings }: { setup: Setup; onRematch: () =>
   const { connected } = useExplorerSource();
   const src = useMemo(() => botSource(bot, connected), [bot, connected]);
 
-  const [sans, setSans] = useState<string[]>([]);
+  const [sans, setSans] = useState<string[]>(initial?.sans ?? []);
   const [result, setResult] = useState<Result | null>(null);
   const [reviewing, setReviewing] = useState(false);
   const [note, setNote] = useState<CoachNote | null>(null);
-  const [notes, setNotes] = useState<CoachNote[]>([]);
+  const [notes, setNotes] = useState<CoachNote[]>(initial?.notes ?? []);
   const [showBetter, setShowBetter] = useState(false);
   const [hintArrow, setHintArrow] = useState<{ fen: string; san: string } | null>(null);
   const [lastBot, setLastBot] = useState<(BotChoice & { ply: number }) | null>(null);
   const [trapAlert, setTrapAlert] = useState<TrapAlert | null>(null);
   const [botError, setBotError] = useState<string | null>(null);
-  const clock = useRef<Clock | null>(parseTime(setup.time));
+  const clock = useRef<Clock | null>(initial?.clock ? { ...initial.clock, running: null, since: 0 } : parseTime(setup.time));
   const [, setTick] = useState(0);
   const trapRolls = useRef(new Map<string, boolean>());
   const pre = useRef<{ fen: string; p: Promise<BotLine[]> } | null>(null);
@@ -394,9 +471,20 @@ function Game({ setup, onRematch, onSettings }: { setup: Setup; onRematch: () =>
     return next;
   };
 
+  // ---- keep your place: the game is saved after every move until it ends ----
+  useEffect(() => {
+    if (result || !sans.length) return;
+    const c = clock.current;
+    const left = (sd: Side) => (c ? c[sd] - (c.running === sd ? Date.now() - c.since : 0) : 0);
+    writeResume<SavedGame>(GAME_KEY, { setup, sans, notes, clock: c ? { w: left('w'), b: left('b'), inc: c.inc } : null });
+    noteActivity({ kind: 'play', title: `Game vs ${bot.name}`, detail: `${book ? `${book.name} · ` : ''}move ${Math.ceil(sans.length / 2)}`, href: '#/play' });
+  }, [sans, notes, result, setup, bot, book]);
+
   // ---- game end: save, count variations ----
   useEffect(() => {
     if (!result) return;
+    clearResume(GAME_KEY);
+    endActivity('play');
     playSound(result.winner === me ? 'solved' : result.winner ? 'failed' : 'complete');
     saveResult({ t: Date.now(), o: setup.openingId, bot: bot.id, side: me, result: result.winner === me ? 'win' : result.winner ? 'loss' : 'draw' });
     if (book) markLinesSeen(book, sans);
@@ -558,6 +646,17 @@ function Game({ setup, onRematch, onSettings }: { setup: Setup; onRematch: () =>
 
   return (
     <div className="page play-page">
+      <SessionBar
+        title={`vs ${bot.name}`}
+        detail={`${book ? book.name : 'Free game'} · ${timeLabel(setup.time)}${over ? ' · finished' : ''}`}
+        endLabel={over ? 'Close game' : 'End game'}
+        onEnd={() => {
+          if (!over && sans.length > 1 && !confirm('End this game? It won’t count as a result. (You can also resign or come back to it later.)')) return;
+          clearResume(GAME_KEY);
+          endActivity('play');
+          onSettings();
+        }}
+      />
       <div className="board-layout">
         <div className="board-col">
           {bar(botSide)}
