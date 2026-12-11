@@ -503,3 +503,16 @@ export function Section({
     </section>
   );
 }
+
+/** The chess piece that stands for each part of the game – drawn as a silhouette in that area's colour. */
+export const AREA_PIECE: Record<string, string> = {
+  openings: 'P',
+  tactics: 'N',
+  calculation: 'Q',
+  middlegame: 'R',
+  endgames: 'K',
+  review: 'B',
+};
+export function PieceIcon({ piece, size = 22, className = '' }: { piece: string; size?: number; className?: string }) {
+  return <span className={`piece-icon ${className}`} style={{ width: size, height: size, ['--piece' as string]: `url(/pieces/merida/b${piece}.svg)` }} aria-hidden />;
+}

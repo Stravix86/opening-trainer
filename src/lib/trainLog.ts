@@ -145,3 +145,14 @@ export function resumeTimer() {
 }
 export const stopTimer = () => commit({ ...log, timer: null });
 export const finishTimer = () => commit({ ...log, timer: null, timersDone: log.timersDone + 1 });
+
+/** Levels for each area, from all the time you've spent on it. Early levels come quickly. */
+const LEVEL_MIN = [0, 10, 30, 60, 120, 240, 420, 660, 960, 1440, 2100, 3000];
+export function levelFor(seconds: number): { level: number; pct: number; toNext: number | null } {
+  const min = seconds / 60;
+  let i = 0;
+  while (i + 1 < LEVEL_MIN.length && min >= LEVEL_MIN[i + 1]) i++;
+  const next = LEVEL_MIN[i + 1];
+  if (next === undefined) return { level: i + 1, pct: 1, toNext: null };
+  return { level: i + 1, pct: (min - LEVEL_MIN[i]) / (next - LEVEL_MIN[i]), toNext: Math.ceil(next - min) };
+}

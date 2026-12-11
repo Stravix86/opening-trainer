@@ -6653,3 +6653,87 @@ ul.ideas li:last-child { margin-bottom: 0; }
 .opening-board, .board-col { min-width: 0; }
 .board-top, .move-strip { max-width: 100%; box-sizing: border-box; }
 .move-strip { contain: inline-size; }
+
+/* ---------- Celebrations ---------- */
+.celebrate-layer { position: fixed; inset: 0; pointer-events: none; z-index: 200; overflow: hidden; }
+.celebrate-layer i { position: absolute; display: block; will-change: transform, opacity; }
+
+/* =====================================================================
+   Visual refresh: one colour and one chess piece per part of the game,
+   a rounded display face for headings, calmer labels.
+   ===================================================================== */
+:root {
+  --font-display: ui-rounded, 'SF Pro Rounded', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --c-openings: #3f9e6e;
+  --c-tactics: #d9853b;
+  --c-calculation: #8a63d2;
+  --c-middlegame: #3b82c4;
+  --c-endgames: #2aa3a3;
+  --c-review: #c95684;
+  --area: var(--accent);
+}
+main[data-area='openings'] { --area: var(--c-openings); --piece: url(/pieces/merida/bP.svg); }
+main[data-area='tactics'] { --area: var(--c-tactics); --piece: url(/pieces/merida/bN.svg); }
+main[data-area='calculation'] { --area: var(--c-calculation); --piece: url(/pieces/merida/bQ.svg); }
+main[data-area='middlegame'] { --area: var(--c-middlegame); --piece: url(/pieces/merida/bR.svg); }
+main[data-area='endgames'] { --area: var(--c-endgames); --piece: url(/pieces/merida/bK.svg); }
+main[data-area='review'] { --area: var(--c-review); --piece: url(/pieces/merida/bB.svg); }
+
+/* A piece silhouette, tinted with the current colour. */
+.piece-icon {
+  display: inline-block; flex: none; background: currentColor;
+  -webkit-mask: var(--piece) center / contain no-repeat; mask: var(--piece) center / contain no-repeat;
+}
+.area-icon { color: #fff; }
+
+/* Headings: a rounded face with real size jumps. */
+h1, h2, .h2, .home-h2, .page-head h1 { font-family: var(--font-display); }
+h1 { font-size: 34px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.1; }
+.home-h2 { font-weight: 750; letter-spacing: -0.015em; }
+@media (max-width: 720px) { h1 { font-size: 28px; } }
+
+/* Section pages carry their piece next to the title. */
+main[data-area] .page-head h1::before {
+  content: ''; display: inline-block; width: 0.82em; height: 0.82em; margin-right: 0.32em; vertical-align: -0.06em;
+  background: var(--area); -webkit-mask: var(--piece) center / contain no-repeat; mask: var(--piece) center / contain no-repeat;
+}
+
+/* Big numbers: the display face, figures that don't jiggle. */
+.tg-text strong, .pz-rating-num, .stat-num, .stat strong, .goal-ring text, .ach-prog, .area-level b, .engine-score, .es-eval, .timer-pill {
+  font-variant-numeric: tabular-nums;
+}
+.tg-text strong, .pz-rating-num, .stat-num { font-family: var(--font-display); font-weight: 800; letter-spacing: -0.02em; }
+
+/* Labels in normal sentence case instead of small spaced capitals. */
+.kicker { text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 650; color: var(--text-2); }
+
+/* Progress in the section's colour. */
+.ses-progress i { background: var(--area); }
+.ses-bar .ses-title strong { font-family: var(--font-display); font-weight: 750; }
+
+/* Cards stay put on hover: a border change is enough. */
+.card-link:hover, .style-chip:hover, .ocard:hover, .master-card2:hover, .home-tile:hover, .style-tile:hover, .trap-tile:hover { transform: none; }
+
+/* Tab bar: each tab lights up in its own colour. */
+@media (max-width: 720px) {
+  .tabbar > a[href='#/library'].active .tab-pill { background: color-mix(in srgb, var(--c-openings) 20%, transparent); color: var(--c-openings); }
+  .tabbar > a[href='#/puzzles'].active .tab-pill { background: color-mix(in srgb, var(--c-tactics) 20%, transparent); color: var(--c-tactics); }
+  .tabbar > a[href='#/library'].active .tab-label { color: var(--c-openings); }
+  .tabbar > a[href='#/puzzles'].active .tab-label { color: var(--c-tactics); }
+}
+
+/* Train page: levels per area and a living streak flame. */
+.area-level { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; white-space: nowrap; }
+.area-level b { font-weight: 750; }
+.lvl-bar { width: 44px; height: 5px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+.lvl-bar i { display: block; height: 100%; transform-origin: left; border-radius: 3px; }
+.area-openings .area-level b { color: var(--c-openings); } .area-openings .lvl-bar i { background: var(--c-openings); }
+.area-tactics .area-level b { color: var(--c-tactics); } .area-tactics .lvl-bar i { background: var(--c-tactics); }
+.area-calculation .area-level b { color: var(--c-calculation); } .area-calculation .lvl-bar i { background: var(--c-calculation); }
+.area-middlegame .area-level b { color: var(--c-middlegame); } .area-middlegame .lvl-bar i { background: var(--c-middlegame); }
+.area-endgames .area-level b { color: var(--c-endgames); } .area-endgames .lvl-bar i { background: var(--c-endgames); }
+.area-review .area-level b { color: var(--c-review); } .area-review .lvl-bar i { background: var(--c-review); }
+.area-foot { align-items: center; gap: 10px; }
+.tg-streak.on .icon { color: #f08a24; transform-origin: 50% 90%; animation: flame 1.6s ease-in-out infinite; }
+@keyframes flame { 0%, 100% { transform: scale(1) rotate(-2deg); } 50% { transform: scale(1.12, 1.06) rotate(2deg); } }
+@media (prefers-reduced-motion: reduce) { .tg-streak.on .icon { animation: none; } }

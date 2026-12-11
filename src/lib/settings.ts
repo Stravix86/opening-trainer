@@ -23,6 +23,8 @@ export interface Settings {
   boardSounds: boolean;
   /** Chimes for right and wrong moves, solved puzzles and finished lessons. */
   feedbackSounds: boolean;
+  /** A burst of colour for clean solves, finished lessons and achievements. */
+  celebrate: boolean;
 }
 
 export type BoardTheme = 'brown' | 'blue' | 'green' | 'grey' | 'purple' | 'sand' | 'teal';
@@ -118,6 +120,7 @@ export const DEFAULT_SETTINGS: Settings = {
   volume: 0.7,
   boardSounds: true,
   feedbackSounds: true,
+  celebrate: true,
 };
 
 export const ANIMATION_MS: Record<Settings['animation'], number> = { off: 0, fast: 120, normal: 200, slow: 350 };
