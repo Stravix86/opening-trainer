@@ -3,6 +3,7 @@ import { CHAPTERS5, chapterFor } from './lines5.ts';
 import type { Lesson, LessonStep } from './types';
 import { MORE_LESSONS } from './lessons2.ts';
 import { LESSONS_3, SICILIAN_CHAPTERS } from './lessons3.ts';
+import { SIDE_PLANS } from './sidePlans.ts';
 
 /**
  * Lesson content. Explanations are original summaries written for this app.
@@ -1026,7 +1027,11 @@ const BASE_LESSONS: Lesson[] = [
 
 export const LESSONS: Lesson[] = [...BASE_LESSONS, ...MORE_LESSONS, ...LESSONS_3].map((l) => {
   const extra = [...(l.openingId === 'sicilian' ? SICILIAN_CHAPTERS : []), ...LINES4.filter((e) => e.o === l.openingId).map(toChapter), ...CHAPTERS5.filter((e) => e.o === l.openingId).map(chapterFor)];
-  return extra.length ? { ...l, chapters: [...l.chapters, ...extra] } : l;
+  const chapters = [...l.chapters, ...extra].map((ch) => {
+    const more = SIDE_PLANS[`${l.openingId}/${ch.id}`];
+    return more ? { ...ch, plans: { ...ch.plans, ...more } } : ch;
+  });
+  return { ...l, chapters };
 });
 
 export const getLesson = (openingId: string) => LESSONS.find((l) => l.openingId === openingId);
