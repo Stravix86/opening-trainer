@@ -16,6 +16,7 @@ import { addTime, type Area } from './lib/trainLog';
 import { AboutPage } from './pages/About';
 import { StudiesPage, StudyPage } from './pages/Studies';
 import { MastersPage, MyGamesPage } from './pages/Games';
+import { MistakesPage } from './pages/Mistakes';
 import { DiscoverPage } from './pages/Discover';
 import { QuizPage } from './pages/Quiz';
 import { TrapsPage } from './pages/Traps';
@@ -321,7 +322,7 @@ export default function App() {
       page = <StudyPage id={route.parts[1]} />;
       break;
     case 'games':
-      page = <MyGamesPage />;
+      page = route.parts[1] === 'mistakes' ? <MistakesPage /> : <MyGamesPage />;
       break;
     case 'masters':
       page = <MastersPage handle={route.parts[1]} />;

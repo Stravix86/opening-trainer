@@ -6813,3 +6813,36 @@ main[data-area] .page-head h1::before {
   .board-controls .jump-btn:disabled { opacity: 0.35; box-shadow: none; }
   .board-controls .toggle { flex: 0 1 auto; min-width: 0; padding: 0 2px; }
 }
+
+/* ---------- Lessons: a model game at the end of the line ---------- */
+.model-game {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+  margin-top: 10px; padding: 12px 14px; border-radius: 12px;
+  background: var(--surface); border: 1px solid var(--border);
+  border-left: 3px solid var(--area, var(--accent));
+}
+.model-head { display: flex; align-items: center; gap: 6px; }
+.model-head .muted { margin-left: auto; }
+.model-game .loading-row { margin: 0; }
+
+/* ---------- My games: vs your repertoire, and your mistakes ---------- */
+.rep-check-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 8px 0 4px; }
+.rep-check-stats > span { display: flex; flex-direction: column; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); }
+.rep-check-stats strong { font-size: 20px; line-height: 1.2; }
+.dev-card .tag { margin-right: 4px; vertical-align: 1px; }
+
+.mk-start { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.mk-big { font-size: 28px; line-height: 1; }
+.mk-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-top: 12px; }
+.mk-row { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); }
+.mk-thumb { width: 84px; flex: none; }
+.mk-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.mk-done { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.pz-head-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.mk-play .pz-msg .spinner { width: 14px; height: 14px; vertical-align: -2px; }
+@media (max-width: 720px) {
+  .rep-check-stats { grid-template-columns: repeat(4, 1fr); gap: 5px; }
+  .rep-check-stats > span { padding: 6px 7px; }
+  .rep-check-stats strong { font-size: 17px; }
+  .rep-check-stats .small { font-size: 11px; line-height: 1.25; }
+}

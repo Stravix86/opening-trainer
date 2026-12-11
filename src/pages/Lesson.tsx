@@ -19,6 +19,7 @@ import { href, movesParam, navigate, replaceQuery, useRoute } from '../lib/route
 import { markChapter, storedPrefix, useStore, visitChapter } from '../lib/store';
 import { SourceList } from './Sources';
 import { IfTheyGoWrong } from '../components/IfTheyGoWrong';
+import { ModelGameCard } from '../components/ModelGame';
 import { trapsFor } from '../data/traps';
 import { useFocusMode } from '../lib/focus';
 import { SessionBar } from '../components/SessionBar';
@@ -775,6 +776,7 @@ function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; 
               </div>
             </div>
             {ideasBlock}
+            {showIdeas && <ModelGameCard line={sans} side={user} openingId={opening.id} />}
             <div className="btn-row">
               {nextLearn ? (
                 <>
@@ -860,6 +862,7 @@ function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; 
               </div>
             </div>
             {ideasBlock}
+            {showIdeas && <ModelGameCard line={sans} side={user} openingId={opening.id} />}
             <div className="btn-row">
               {firstTry === userPlies.length ? (
                 <>

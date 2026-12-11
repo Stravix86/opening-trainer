@@ -114,6 +114,32 @@ export const emptyPuzzles = (): PuzzleState => ({
   best: 0,
 });
 
+/* ---------- mistakes from your own games ---------- */
+export interface MistakeCard {
+  /** Position key (board + side to move). */
+  id: string;
+  fen: string;
+  /** The game's moves up to this position. */
+  line: string[];
+  color: Side;
+  played: string;
+  /** Good answers (SAN), best first. */
+  best: string[];
+  /** Engine's line after the best move (SAN), for the solution. */
+  pv: string[];
+  /** Win chance lost by the move played, 0..1. */
+  loss: number;
+  gameUrl: string;
+  opponent: string;
+  at: number;
+  /** How many of your games reached this position and went wrong. */
+  times: number;
+  box: number;
+  due: number;
+  tries: number;
+  fixed: number;
+}
+
 export interface AppState {
   version: 1;
   repertoires: Repertoire[];
@@ -122,12 +148,13 @@ export interface AppState {
   lessons: Record<string, LessonProgress>;
   endgames: Record<string, EndgameProgress>;
   puzzles: PuzzleState;
+  mistakes: MistakeCard[];
   seeded: boolean;
 }
 
 const KEY = 'ot.state.v1';
 
-const empty = (): AppState => ({ version: 1, repertoires: [], studies: [], training: {}, lessons: {}, endgames: {}, puzzles: emptyPuzzles(), seeded: false });
+const empty = (): AppState => ({ version: 1, repertoires: [], studies: [], training: {}, lessons: {}, endgames: {}, puzzles: emptyPuzzles(), mistakes: [], seeded: false });
 
 function load(): AppState {
   try {
@@ -505,3 +532,37 @@ export function importState(s: AppState) {
 export function updatePuzzles(fn: (p: PuzzleState) => PuzzleState) {
   commit({ ...state, puzzles: fn(state.puzzles) });
 }
+
+/** Add mistakes found in your games; ones already saved keep their progress. */
+export function saveMistakes(found: MistakeCard[]): number {
+  const have = new Map(state.mistakes.map((m) => [m.id, m]));
+  let added = 0;
+  for (const m of found) {
+    const old = have.get(m.id);
+    if (old) have.set(m.id, { ...old, times: Math.max(old.times, m.times), at: Math.max(old.at, m.at) });
+    else {
+      have.set(m.id, m);
+      added++;
+    }
+  }
+  commit({ ...state, mistakes: [...have.values()] });
+  return added;
+}
+
+export function recordMistake(id: string, ok: boolean) {
+  const now = Date.now();
+  commit({
+    ...state,
+    mistakes: state.mistakes.map((m) => {
+      if (m.id !== id) return m;
+      const box = ok ? Math.min(5, m.box + 1) : 0;
+      return { ...m, box, due: ok ? now + INTERVALS[box] : now + 10 * 60 * 1000, tries: m.tries + 1, fixed: m.fixed + (ok ? 1 : 0) };
+    }),
+  });
+}
+
+export function deleteMistake(id: string) {
+  commit({ ...state, mistakes: state.mistakes.filter((m) => m.id !== id) });
+}
+
+export const dueMistakes = (ms: MistakeCard[]) => ms.filter((m) => m.due <= Date.now());

@@ -105,6 +105,12 @@ function fromQuery(q: URLSearchParams): { root: Node; cur: Node; bad: boolean } 
     if (!n) break;
     cur = n;
   }
+  // ?at= opens a loaded game part-way through; the rest stays one "next" away.
+  const at = q.get('at');
+  if (at !== null && /^\d+$/.test(at)) {
+    cur = root;
+    for (let i = 0; i < +at && cur.children[0]; i++) cur = cur.children[0];
+  }
   return { root, cur, bad: !!qfen && fen === START_FEN };
 }
 
@@ -144,7 +150,10 @@ export function AnalysisPage({ explorerFirst = false }: { explorerFirst?: boolea
   const setCur = (n: Node) => {
     setCurState(n);
     const p = pathTo(n).map((x) => x.san);
-    replaceQuery({ fen: standardStart ? undefined : startFen, moves: movesParam(p) || undefined });
+    // Keep the moves after this one in the address too, so a reload keeps the whole line.
+    const rest: string[] = [];
+    for (let t = n; t.children[0]; t = t.children[0]) rest.push(t.children[0].san);
+    replaceQuery({ fen: standardStart ? undefined : startFen, moves: movesParam([...p, ...rest]) || undefined, at: rest.length ? String(p.length) : undefined });
     wrote.current = location.hash;
   };
 
@@ -195,7 +204,7 @@ export function AnalysisPage({ explorerFirst = false }: { explorerFirst?: boolea
     root.current = makeRoot(START_FEN);
     bump();
     setCurState(root.current);
-    replaceQuery({ fen: undefined, moves: undefined });
+    replaceQuery({ fen: undefined, moves: undefined, at: undefined });
     wrote.current = location.hash;
   };
 
@@ -213,7 +222,7 @@ export function AnalysisPage({ explorerFirst = false }: { explorerFirst?: boolea
     bump();
     // Land on the starting position of a loaded game, so it can be stepped through.
     setCurState(rt);
-    replaceQuery({ fen: sameBoard(r.fen, START_FEN) ? undefined : r.fen, moves: undefined });
+    replaceQuery({ fen: sameBoard(r.fen, START_FEN) ? undefined : r.fen, moves: undefined, at: undefined });
     wrote.current = location.hash;
     toast(r.sans.length ? `Loaded ${r.sans.length} moves.` : 'Position loaded.');
   };

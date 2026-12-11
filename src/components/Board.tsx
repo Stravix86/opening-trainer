@@ -153,6 +153,9 @@ function LiveBoard({ fen, orientation = 'w', movable = null, onMove, onSquare, l
     drawable: { enabled: !preview, visible: true, autoShapes: shapes ?? [] },
   };
 
+  const configRef = useRef(config);
+  configRef.current = config;
+
   useEffect(() => {
     if (!el.current) return;
     const cg = Chessground(el.current, {
@@ -164,8 +167,12 @@ function LiveBoard({ fen, orientation = 'w', movable = null, onMove, onSquare, l
           after: (orig, dest) => {
             const ok = onMoveRef.current?.(orig, dest);
             if (ok === false) {
-              // snap back to the authoritative position
-              setTimeout(() => cg.set({ fen: fenRef.current, lastMove: undefined }), 0);
+              // Snap back to the authoritative position – whose turn it is and the legal moves too,
+              // or the board stays on the other side's turn until something else redraws it.
+              setTimeout(() => {
+                const c = configRef.current;
+                cg.set({ ...c, movable: { ...c.movable } });
+              }, 0);
             }
           },
         },
