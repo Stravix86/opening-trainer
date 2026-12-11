@@ -491,7 +491,9 @@ function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; 
       const sq = sanSquares(fen, sans[ply]);
       if (sq) {
         const hideArrow = practicing || quizOn;
-        if (!hideArrow || hint >= 2) shapes = [...shapes, { orig: sq[0] as Key, dest: sq[1] as Key, brush: 'paleBlue' }];
+        // Blue means "play this move": any other blue arrow on the board turns green so there's only one to follow.
+        if (!hideArrow || hint >= 2)
+          shapes = [...shapes.map((x) => (x.brush === 'blue' && x.dest ? { ...x, brush: 'green' } : x)), { orig: sq[0] as Key, dest: sq[1] as Key, brush: 'paleBlue' }];
         else if (hint === 1) shapes = [...shapes, { orig: sq[0] as Key, brush: 'paleBlue' }];
       }
     }

@@ -52,8 +52,11 @@ function reach(fen: string, side: Side, type: Piece, dest: string, origin?: stri
   const direct = first.find((m) => m.to === dest);
   if (direct) return [direct.from, dest];
   if (!twoSteps) return null;
+  const back = (sq: string) => (side === 'w' ? +sq[1] < +origin0(first, sq)[1] : +sq[1] > +origin0(first, sq)[1]);
   for (const m of first) {
     if (m.captured || m.to === dest) continue;
+    // A detour that first steps backwards, or through a square the enemy pawns cover, isn't a plan anyone would draw.
+    if (back(m.to) || pawnCovers(fen, side, m.to)) continue;
     const c2 = load(fen, side)!;
     try {
       c2.move({ from: m.from, to: m.to, promotion: 'q' });
@@ -68,6 +71,20 @@ function reach(fen: string, side: Side, type: Piece, dest: string, origin?: stri
     }
   }
   return null;
+}
+
+const origin0 = (first: { from: string; to: string }[], to: string) => first.find((m) => m.to === to)!.from;
+
+/** Is `sq` attacked by one of the opponent's pawns? */
+function pawnCovers(fen: string, side: Side, sq: string): boolean {
+  const dir = side === 'w' ? 1 : -1; // enemy pawns sit one rank further up the board for White
+  const enemy = side === 'w' ? 'b' : 'w';
+  const f = sq.charCodeAt(0);
+  return [-1, 1].some((d) => {
+    const s2 = String.fromCharCode(f + d) + (+sq[1] + dir);
+    const p = /^[a-h][1-8]$/.test(s2) ? pieceAt(fen, s2) : undefined;
+    return !!p && p.type === 'p' && p.color === enemy;
+  });
 }
 
 /** Could a piece of `type` go from `a` to `b` on an empty board? (For routes several moves ahead.) */
@@ -93,9 +110,11 @@ function moves(type: Piece, side: Side, a: string, b: string): boolean {
 
 /** The piece word right before a square ("rooks to e1", "a knight on d5"), if any. */
 function wordBefore(text: string, idx: number): Piece | undefined {
-  const before = text.slice(Math.max(0, idx - 24), idx);
+  const before = text.slice(Math.max(0, idx - 48), idx);
   const m = [...before.matchAll(/(?<![a-h][1-8]-)\b(knight|bishop|rook|queen|king)s?\b/gi)].pop();
   if (!m) return undefined;
+  // "for the bishops; a4" – a comma, semicolon or bracket starts a new idea.
+  if (/[;,:()]/.test(before.slice(m.index! + m[0].length))) return undefined;
   // Another square in between means the word belongs to that one ("the bishop to e3 and d4").
   if (/[a-h][1-8]/.test(before.slice(m.index! + m[0].length))) return undefined;
   return WORD_PIECE[m[1].toLowerCase()];
@@ -115,12 +134,12 @@ export function planMarks(fen: string, side: Side, plan: string): PlanMark[] {
   const hasDots = /\.\.\.\s?[KQRBNa-hO]/.test(text);
 
   // "the c1-bishop" / "the e4-knight" name a piece by its square.
-  const named: { sq: string; type: Piece }[] = [];
+  const named: { sq: string; type: Piece; at: number }[] = [];
   for (const m of text.matchAll(/\b([a-h][1-8])-(knight|bishop|rook|queen|king|pawn)\b/gi)) {
     const p = pieceAt(fen, m[1]);
     const type = WORD_PIECE[m[2].toLowerCase()];
     if (!p || p.type !== type) continue;
-    if (p.color === side) named.push({ sq: m[1], type });
+    if (p.color === side) named.push({ sq: m[1], type, at: m.index! });
     else add({ orig: m[1], opp: true }); // an enemy piece: a target
   }
   const mine = named[0];
@@ -152,13 +171,23 @@ export function planMarks(fen: string, side: Side, plan: string): PlanMark[] {
         continue;
       }
       const w = wordBefore(text, m.index!);
+      // "Contest d5", "the d4 square", "pressure on e4": a square to fight for, not a move.
+      const lead = text.slice(Math.max(0, m.index! - 22), m.index!);
+      if (
+        !w &&
+        (/^\s*square/.test(text.slice(lastEnd)) ||
+          /\b(contest|control|fight for|pressure on|pressure against|aim(s|ing)? at|eyes?|target|occupy|outpost on|blockade|against|toward|towards|hold|use|weak)\s+(the\s+)?$/i.test(lead))
+      ) {
+        add({ orig: dest });
+        continue;
+      }
       // "a knight on e5" describes a square, it isn't a move.
       if (/\bon $/.test(text.slice(Math.max(0, m.index! - 3), m.index!))) {
         add({ orig: dest });
         continue;
       }
       let path: string[] | null = null;
-      if (mine && (!w || w === mine.type)) {
+      if (mine && mine.at < m.index! && (!w || w === mine.type)) {
         // The named piece's route: each square continues from the last one ("the b1-knight via d2 and f1 to g3").
         const between = text.slice(prevEnd, m.index!);
         const order = /\bor\b/.test(between) ? [prevCursor, cursor, mine.sq] : [cursor, prevCursor, mine.sq];
