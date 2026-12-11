@@ -351,7 +351,7 @@ export function AnalysisPage({ explorerFirst = false }: { explorerFirst?: boolea
           </BoardTop>
           <Board fen={cur.fen} orientation={orientation} movable="both" onMove={onMove} lastMove={cur.from ? [cur.from, cur.to!] : undefined} shapes={shapes} />
           <div className="board-controls">
-            <button className="icon-btn" onClick={() => setCur(root.current)} aria-label="Go to start" disabled={!cur.parent}>
+            <button className="icon-btn jump-btn jump-first" onClick={() => setCur(root.current)} aria-label="Go to start" disabled={!cur.parent}>
               <Icon name="first" />
             </button>
             <button className="icon-btn step-btn" onClick={() => cur.parent && setCur(cur.parent)} aria-label="Previous move" disabled={!cur.parent}>
@@ -360,7 +360,7 @@ export function AnalysisPage({ explorerFirst = false }: { explorerFirst?: boolea
             <button className="icon-btn step-btn" onClick={() => cur.children[0] && setCur(cur.children[0])} aria-label="Next move" disabled={!cur.children.length}>
               <Icon name="right" />
             </button>
-            <button className="icon-btn" onClick={() => setCur(lastOf(cur))} aria-label="Go to the end of this line" disabled={!cur.children.length}>
+            <button className="icon-btn jump-btn jump-last" onClick={() => setCur(lastOf(cur))} aria-label="Go to the end of this line" disabled={!cur.children.length}>
               <Icon name="last" />
             </button>
             <span className="grow" />

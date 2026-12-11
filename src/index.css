@@ -6740,3 +6740,76 @@ main[data-area] .page-head h1::before {
 .explain-who { margin-left: auto; font-size: 11.5px; font-weight: 650; padding: 1px 8px; border-radius: 99px; background: var(--bad-soft); color: var(--bad); font-family: var(--font); }
 .explain-who.yours { background: var(--accent-soft); color: var(--accent-text); }
 .explain-yours { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border); }
+
+/* ---------- Phones: one move list (the strip above the board) ---------- */
+.phone-only { display: none; }
+@media (max-width: 720px) {
+  .phone-only { display: inline; }
+}
+
+/* The strip's ends fade out when more moves are scrolled out of sight that way. */
+@property --fl { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --fr { syntax: '<length>'; inherits: false; initial-value: 0px; }
+.move-strip {
+  --fl: 0px;
+  --fr: 0px;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fl), #000 calc(100% - var(--fr)), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 var(--fl), #000 calc(100% - var(--fr)), transparent);
+  transition: --fl 0.25s ease, --fr 0.25s ease;
+}
+.move-strip[data-l='1'] { --fl: 30px; }
+.move-strip[data-r='1'] { --fr: 30px; }
+
+/* ---------- Phones: move buttons laid out like a media control: |‹  ‹  ›  ›| ---------- */
+@media (max-width: 720px) {
+  .board-controls {
+    background: none;
+    border: 0;
+    padding: 0;
+    gap: 5px;
+    margin-top: 6px;
+  }
+  .board-controls > * { order: 5; }
+  .board-controls > .jump-first { order: 1; }
+  .board-controls > .step-btn { order: 2; }
+  .board-controls > .jump-last { order: 3; }
+  .board-controls > .grow { display: block; order: 4; flex: 1 1 0; min-width: 0; }
+
+  .board-controls .icon-btn {
+    flex: 0 1 auto;
+    width: 36px;
+    min-width: 30px;
+    height: 38px;
+    border-radius: 10px;
+    color: var(--text-2);
+  }
+  .board-controls .icon-btn svg { width: 20px; height: 20px; }
+  .board-controls .icon-btn.step-btn,
+  .board-controls .icon-btn.jump-btn {
+    flex: 0 0 auto;
+    height: 40px;
+    margin: 0;
+    border-radius: 12px;
+    color: var(--text);
+    border: 1px solid var(--border);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--surface-2), #fff 6%), var(--surface-2));
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 1px 2px rgb(0 0 0 / 0.25);
+    transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+  .board-controls .icon-btn.jump-btn { width: 40px; min-width: 40px; }
+  .board-controls .icon-btn.step-btn { width: 54px; min-width: 54px; }
+  body.focus .board-controls .icon-btn.step-btn,
+  body.focus .board-controls .icon-btn.jump-btn { height: 38px; }
+  .board-controls .icon-btn.step-btn svg { width: 26px; height: 26px; stroke-width: 2.6; }
+  .board-controls .icon-btn.jump-btn svg { width: 19px; height: 19px; stroke-width: 2.4; }
+  .board-controls .step-btn:not(:disabled):active,
+  .board-controls .jump-btn:not(:disabled):active {
+    transform: scale(0.92);
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent-text);
+  }
+  .board-controls .step-btn:disabled,
+  .board-controls .jump-btn:disabled { opacity: 0.35; box-shadow: none; }
+  .board-controls .toggle { flex: 0 1 auto; min-width: 0; padding: 0 2px; }
+}

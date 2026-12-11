@@ -10,9 +10,10 @@ export interface MoveListProps {
   /** plies beyond this are not clickable */
   maxSelectable?: number;
   emptyText?: string;
+  className?: string;
 }
 
-export function MoveList({ sans, ply, onSelect, classFor, maxSelectable, emptyText }: MoveListProps) {
+export function MoveList({ sans, ply, onSelect, classFor, maxSelectable, emptyText, className = '' }: MoveListProps) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // Scroll only the list itself (scrollIntoView would also scroll the page).
@@ -26,7 +27,7 @@ export function MoveList({ sans, ply, onSelect, classFor, maxSelectable, emptyTe
 
   if (!sans.length)
     return (
-      <div className="movelist empty-moves" ref={ref}>
+      <div className={`movelist empty-moves ${className}`} ref={ref}>
         {emptyText ?? 'No moves yet.'}
       </div>
     );
@@ -56,7 +57,7 @@ export function MoveList({ sans, ply, onSelect, classFor, maxSelectable, emptyTe
     );
   };
   return (
-    <div className="movelist" ref={ref}>
+    <div className={`movelist ${className}`} ref={ref}>
       {rows.map((r) => (
         <div className="mrow" key={r.n + '-' + (r.w ?? r.b)}>
           <span className="mnum">{r.n}.</span>

@@ -574,10 +574,10 @@ function StudyViewer({ study, chIdx }: { study: Study; chIdx: number }) {
             <button className="icon-btn step-btn" onClick={next} aria-label="Next move">
               <Icon name="right" />
             </button>
-            <span className="grow" />            <button className="icon-btn" onClick={first} aria-label="Start">
+            <span className="grow" />            <button className="icon-btn jump-btn jump-first" onClick={first} aria-label="Start">
               <Icon name="first" />
             </button>
-            <button className="icon-btn" onClick={last} aria-label="End of line">
+            <button className="icon-btn jump-btn jump-last" onClick={last} aria-label="End of line">
               <Icon name="last" />
             </button>
             <label className="toggle">

@@ -806,10 +806,10 @@ function Builder({ rep }: { rep: Repertoire }) {
               <Icon name="right" />
             </button>
             <span className="grow" />
-            <button className="icon-btn" onClick={() => go(0)} aria-label="Go to start">
+            <button className="icon-btn jump-btn jump-first" onClick={() => go(0)} aria-label="Go to start">
               <Icon name="first" />
             </button>
-            <button className="icon-btn" onClick={() => go(path.length)} aria-label="Go to last move">
+            <button className="icon-btn jump-btn jump-last" onClick={() => go(path.length)} aria-label="Go to last move">
               <Icon name="last" />
             </button>
             <button className="icon-btn" onClick={() => setOrientation((o) => (o === 'w' ? 'b' : 'w'))} aria-label="Flip board" title="Flip board (F)">
@@ -829,6 +829,7 @@ function Builder({ rep }: { rep: Repertoire }) {
               </div>
             </div>
             {path.length > 0 && <MoveList
+              className="hide-phone"
               sans={path}
               ply={ply}
               onSelect={go}

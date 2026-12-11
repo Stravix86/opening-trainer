@@ -43,8 +43,24 @@ export function MoveStrip({
     else if (left + el.offsetWidth > box.scrollLeft + box.clientWidth - 8) box.scrollLeft = left + el.offsetWidth - box.clientWidth + 24;
   }, [ply, sans.length]);
 
+  // Soft fades on the ends that have more moves scrolled out of sight.
+  const edges = () => {
+    const box = ref.current;
+    if (!box) return;
+    box.dataset.l = box.scrollLeft > 2 ? '1' : '';
+    box.dataset.r = box.scrollLeft + box.clientWidth < box.scrollWidth - 2 ? '1' : '';
+  };
+  useEffect(() => {
+    edges();
+    const box = ref.current;
+    if (!box || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(edges);
+    ro.observe(box);
+    return () => ro.disconnect();
+  });
+
   return (
-    <div className="move-strip mono" ref={ref} aria-label="Moves">
+    <div className="move-strip mono" ref={ref} onScroll={edges} aria-label="Moves">
       {!sans.length && <span className="ms-empty">{label ?? 'Starting position'}</span>}
       {sans.map((s, idx) => {
         const i = idx + startPly;

@@ -302,10 +302,10 @@ export function ClassicPlayer({ game, nav }: { game: Classic; nav?: PlayerNav })
               {auto ? <span className="pause-glyph">❚❚</span> : <Icon name="play" />}
             </button>
             <span className="grow" />
-            <button className="icon-btn" onClick={() => mode === 'replay' && goTo(0)} disabled={mode === 'guess'} aria-label="Start">
+            <button className="icon-btn jump-btn jump-first" onClick={() => mode === 'replay' && goTo(0)} disabled={mode === 'guess'} aria-label="Start">
               <Icon name="first" />
             </button>
-            <button className="icon-btn" onClick={() => mode === 'replay' && goTo(N)} disabled={mode === 'guess'} aria-label="End">
+            <button className="icon-btn jump-btn jump-last" onClick={() => mode === 'replay' && goTo(N)} disabled={mode === 'guess'} aria-label="End">
               <Icon name="last" />
             </button>
             <button className="icon-btn" onClick={() => setOrientation((o) => (o === 'w' ? 'b' : 'w'))} aria-label="Flip board">
@@ -448,8 +448,14 @@ export function ClassicPlayer({ game, nav }: { game: Classic; nav?: PlayerNav })
           </div>
 
           <div className="trap-folds">
-            <Section id="classic-moves" title="All moves" icon="list" summary={`${Math.ceil(N / 2)} moves`}>
+            <Section
+              id="classic-moves"
+              title={<><span className="hide-phone">All moves</span><span className="phone-only">Notes and source</span></>}
+              icon="list"
+              summary={<span className="hide-phone">{Math.ceil(N / 2)} moves</span>}
+            >
               <MoveList
+                className="hide-phone"
                 sans={mode === 'guess' && !done ? sans.slice(0, ply) : sans}
                 ply={ply}
                 onSelect={mode === 'replay' ? goTo : undefined}
