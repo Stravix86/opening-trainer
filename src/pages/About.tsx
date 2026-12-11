@@ -1,3 +1,4 @@
+import { getTrainLog, importTrainLog } from '../lib/trainLog';
 import { useRef, useState } from 'react';
 import { SOURCES } from '../data/sources';
 import { Button, Icon, Modal, toast } from '../components/ui';
@@ -10,7 +11,7 @@ export function AboutPage() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const backup = () => {
-    const blob = new Blob([JSON.stringify(getState(), null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ ...getState(), trainLog: getTrainLog() }, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = `opening-trainer-backup-${new Date().toISOString().slice(0, 10)}.json`;
@@ -22,7 +23,9 @@ export function AboutPage() {
     try {
       const data = JSON.parse(await f.text());
       if (data?.version !== 1 || !Array.isArray(data.repertoires)) throw new Error('bad');
-      importState(data);
+      const { trainLog, ...rest } = data;
+      importState(rest);
+      if (trainLog) importTrainLog(trainLog);
       toast('Backup restored');
     } catch {
       toast('That file isn’t a valid Opening Trainer backup.', { tone: 'error' });

@@ -8,8 +8,10 @@ import { Board, parseShapes } from '../components/Board';
 import { Button, EmptyState, Icon, LinkButton, Modal, Section, SideBadge } from '../components/ui';
 import { fenAfter, formatLine, lastMoveSquares, sanSquares, sideAtPly, sideName, tryMove, type Side } from '../lib/chess';
 import { nameLine, positionName } from '../lib/libraryIndex';
-import { href, parseMovesParam, replaceQuery, useRoute } from '../lib/router';
+import { href, navigate, parseMovesParam, replaceQuery, useRoute } from '../lib/router';
 import { useFocusMode } from '../lib/focus';
+import { SessionBar } from '../components/SessionBar';
+import { clearResume, endActivity, noteActivity, readResume, writeResume } from '../lib/resume';
 import {
   INTERVAL_DAYS,
   NEW_PER_KEY,
@@ -99,8 +101,31 @@ export function TrainPage() {
   const training = useStore((s) => s.training);
   const scope: Scope = route.query.get('rep') ?? 'all';
   const lineParam = parseMovesParam(route.query.get('line'));
-  const [session, setSession] = useState<Item[] | null>(null);
+  const inSession = route.query.get('s') === '1';
+  const saved = useMemo(() => (inSession ? readResume<SavedSession>(RESUME_KEY) : null), [inSession]);
+  const pending = useMemo(() => (!inSession ? readResume<SavedSession>(RESUME_KEY) : null), [inSession]);
   const [picker, setPicker] = useState(false);
+  const pushed = useRef(false);
+  // A session has its own address, so Back returns here instead of leaving, and coming back resumes it.
+  const setSession = (list: Item[], replace = false) => {
+    writeResume<SavedSession>(RESUME_KEY, { queue: list, idx: 0, results: [], requeued: [] });
+    if (replace) replaceQuery({ line: undefined, s: '1' });
+    else {
+      pushed.current = true;
+      navigate(href('/train/lines', { rep: scope === 'all' ? undefined : scope, s: '1' }));
+    }
+  };
+  const endSession = () => {
+    clearResume(RESUME_KEY);
+    endActivity('train');
+    if (pushed.current) {
+      pushed.current = false;
+      history.back();
+    } else replaceQuery({ s: undefined });
+  };
+  useEffect(() => {
+    if (inSession && !saved) replaceQuery({ s: undefined });
+  }, [inSession, saved]);
   const [size, setSizeState] = useState<number>(() => {
     const raw = localStorage.getItem(SIZE_KEY);
     const v = raw === null ? NaN : Number(raw);
@@ -130,14 +155,14 @@ export function TrainPage() {
     // the requested line may be a prefix of stored lines: train every line that starts with it
     const key = lineParam.join(' ');
     const lines = allLines(rep.root).filter((l) => l.join(' ').startsWith(key));
-    if (lines.length) setSession(lines.map((line) => ({ repId: rep.id, repName: rep.name, side: rep.side, line })));
-    replaceQuery({ line: undefined });
+    if (lines.length) setSession(lines.map((line) => ({ repId: rep.id, repName: rep.name, side: rep.side, line })), true);
+    else replaceQuery({ line: undefined });
   }, [lineParam, scope, reps]);
 
-  if (session)
+  if (inSession && saved)
     return (
       <div className="page">
-        <Session items={session} onExit={() => setSession(null)} />
+        <Session items={saved.queue} saved={saved} onExit={endSession} />
       </div>
     );
 
@@ -170,7 +195,12 @@ export function TrainPage() {
     <div className="page train-page">
       <div className="page-head compact">
         <div>
-          <h1>Train</h1>
+          <nav className="crumbs" aria-label="Breadcrumb">
+            <a href="#/train">Train</a>
+            <Icon name="right" size={14} />
+            <span>Opening lines</span>
+          </nav>
+          <h1>Opening lines</h1>
           <p className="lead">
             Play your saved moves from memory; the other side’s moves are played for you. Each session brings back the lines you’ve
             learned just before you forget them, and adds a few new ones from one opening at a time.
@@ -186,7 +216,28 @@ export function TrainPage() {
           </EmptyState>
         </>
       ) : (
+        <>
+        {pending && pending.idx < pending.queue.length && (
+          <div className="card resume-card">
+            <Icon name="play" size={18} />
+            <span className="grow">
+              <strong>You were in the middle of a session</strong>
+              <span className="muted small block">
+                Line {pending.idx + 1} of {pending.queue.length} – pick up where you stopped.
+              </span>
+            </span>
+            <span className="btn-row">
+              <Button variant="primary" size="sm" onClick={() => { pushed.current = true; navigate(href('/train/lines', { rep: scope === 'all' ? undefined : scope, s: '1' })); }}>
+                Resume
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => { clearResume(RESUME_KEY); endActivity('train'); replaceQuery({}); }}>
+                Discard
+              </Button>
+            </span>
+          </div>
+        )}
         <TrainOverview items={items} size={size} setSize={setSize} onStart={setSession} scope={<ScopeLine label={label} onChange={() => setPicker(true)} />} />
+        </>
       )}
 
       {picker && (
@@ -369,10 +420,9 @@ function TrainOverview({
                     <strong>
                       {newTake.length === 1
                         ? `Learn ${plural(newPart.length, 'new line')} of ${focus.name}`
-                        : `Learn ${plural(newPart.length, 'new line')}: the last ${newTake[0].n} of ${focus.name}, then ${newTake
-                            .slice(1)
-                            .map((t) => `${t.n} of ${t.name}`)
-                            .join(' and ')}`}
+                        : newTake.length === 2
+                          ? `Learn ${plural(newPart.length, 'new line')}: the last ${newTake[0].n} of ${focus.name}, then ${newTake[1].n} of ${newTake[1].name}`
+                          : `Learn ${plural(newPart.length, 'new line')}: the last ${newTake[0].n} of ${focus.name}, then ${newPart.length - newTake[0].n} from other openings`}
                     </strong>
                     <span className="muted small block">
                       {focus.started} of {focus.rows.length} lines in this opening started
@@ -602,28 +652,36 @@ interface Result {
   mistakes: number;
 }
 
-function Session({ items, onExit }: { items: Item[]; onExit: () => void }) {
+interface SavedSession {
+  queue: Item[];
+  idx: number;
+  results: Result[];
+  requeued: string[];
+}
+const RESUME_KEY = 'train';
+
+function Session({ items, saved, onExit }: { items: Item[]; saved?: SavedSession | null; onExit: (finished: boolean) => void }) {
   useFocusMode(true);
-  const [queue, setQueue] = useState(items);
+  const [queue, setQueue] = useState(saved?.queue ?? items);
   // Stage before this run, so the result can say whether the line moved up.
   const [prevBox, setPrevBox] = useState<number | undefined>(undefined);
-  const [idx, setIdx] = useState(0);
+  const [idx, setIdx] = useState(saved?.idx ?? 0);
   const [ply, setPly] = useState(0);
   const [mistakes, setMistakes] = useState(0);
   const [wrongHere, setWrongHere] = useState(0);
   const [revealed, setRevealed] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: 'bad' | 'info' | 'good'; text: string } | null>(null);
   const [flash, setFlash] = useState<Record<string, string>>({});
-  const [results, setResults] = useState<Result[]>([]);
+  const [results, setResults] = useState<Result[]>(saved?.results ?? []);
   const [recorded, setRecorded] = useState(false);
-  const requeued = useRef(new Set<string>());
+  const requeued = useRef(new Set<string>(saved?.requeued ?? []));
   // First time with a line (new, imported, or newly extended): show it with arrows before quizzing.
   const needsGuide = (it?: Item) => {
     if (!it) return false;
     const pr = getState().training[trainKey(it.repId, it.line)];
     return !pr || !!pr.guide;
   };
-  const [guided, setGuided] = useState(() => needsGuide(items[0]));
+  const [guided, setGuided] = useState(() => needsGuide((saved?.queue ?? items)[saved?.idx ?? 0]));
 
   const item = queue[idx];
   const sans = item?.line ?? [];
@@ -635,6 +693,17 @@ function Session({ items, onExit }: { items: Item[]; onExit: () => void }) {
   const done = ply >= N;
   const yourTurn = !done && sideAtPly(ply) === side;
   const finished = idx >= queue.length;
+
+  // Keep your place: a recorded line counts as done, so coming back starts at the next one.
+  useEffect(() => {
+    if (finished) {
+      clearResume(RESUME_KEY);
+      endActivity('train');
+      return;
+    }
+    writeResume<SavedSession>(RESUME_KEY, { queue, idx: recorded ? idx + 1 : idx, results, requeued: [...requeued.current] });
+    noteActivity({ kind: 'train', title: 'Opening lines session', detail: `Line ${Math.min(idx + 1, queue.length)} of ${queue.length}`, href: '#/train/lines?s=1' });
+  }, [queue, idx, results, recorded, finished]);
 
   // Opponent auto-moves
   useEffect(() => {
@@ -747,7 +816,7 @@ function Session({ items, onExit }: { items: Item[]; onExit: () => void }) {
           ))}
         </div>
         <div className="btn-row center">
-          <Button variant="primary" onClick={onExit}>
+          <Button variant="primary" onClick={() => onExit(true)}>
             Back to overview
           </Button>
         </div>
@@ -809,19 +878,7 @@ function Session({ items, onExit }: { items: Item[]; onExit: () => void }) {
 
   return (
     <div className="session">
-      <div className="session-top">
-        <button className="link" onClick={onExit}>
-          <Icon name="left" size={15} /> End session
-        </button>
-        <div className="session-progress">
-          <div className="progress">
-            <i style={{ transform: `scaleX(${progressPct / 100})` }} />
-          </div>
-          <span className="muted small">
-            Line {idx + 1} of {queue.length}
-          </span>
-        </div>
-      </div>
+      <SessionBar title="Opening lines" detail={`Line ${idx + 1} of ${queue.length}`} progress={progressPct / 100} onEnd={() => onExit(false)} />
 
       <div className="board-layout">
         <div className="board-col">

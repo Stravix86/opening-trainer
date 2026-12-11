@@ -1,3 +1,5 @@
+import { SessionBar } from '../components/SessionBar';
+import { noteActivity, readResume, writeResume } from '../lib/resume';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess, type Square } from 'chess.js';
 import { Board } from '../components/Board';
@@ -66,16 +68,22 @@ export function BlindTacticsPage() {
   const [stats, setStats] = useState<BlindStats>(readStats);
   const seen = useRef(new Set<string>());
 
-  const next = () => {
+  const next = (first = false) => {
     if (!list) return;
+    // Coming back shows the same puzzle, if it wasn't finished.
+    const saved = first ? readResume<{ id: string; depth: number }>('blind', 86400000) : null;
     const target = blindTarget(rating, level);
-    const p = pickPuzzle(list, { target, minMoves: (depth + 1) / 2, avoid: seen.current });
-    if (p) seen.current.add(p.id);
+    const p = (saved && saved.depth === depth && list.find((x) => x.id === saved.id)) || pickPuzzle(list, { target, minMoves: (depth + 1) / 2, avoid: seen.current });
+    if (p) {
+      seen.current.add(p.id);
+      writeResume('blind', { id: p.id, depth });
+      noteActivity({ kind: 'blind', title: 'Blind tactics', detail: `${depth} moves to picture`, href: '#/puzzles/blind' });
+    }
     setCur(p);
   };
 
   useEffect(() => {
-    if (list) next();
+    if (list) next(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [list, depth, level]);
 
@@ -93,15 +101,13 @@ export function BlindTacticsPage() {
   };
 
   const header = (
+    <>
+    <SessionBar
+      title="Blind tactics"
+      detail={stats.tried ? `${stats.solved} of ${stats.tried} solved${stats.streak > 0 ? ` · streak ${stats.streak}` : ''}` : 'Picture the moves, then find the tactic'}
+      endHref="#/puzzles"
+    />
     <div className="blind-head">
-      <a href="#/puzzles" className="link small">
-        <Icon name="left" size={15} /> Puzzles
-      </a>
-      <span className="pz-mode">
-        Blind tactics
-        {stats.streak > 0 && <span className="muted"> · streak {stats.streak}</span>}
-      </span>
-      <span className="grow" />
       <label className="blind-level">
         <span className="muted small">Level</span>
         <select
@@ -142,6 +148,7 @@ export function BlindTacticsPage() {
         ))}
       </div>
     </div>
+    </>
   );
 
   if (error)
@@ -155,11 +162,11 @@ export function BlindTacticsPage() {
   if (!list || cur === null)
     return (
       <div className="page pz-play">
-        <div className="pz-top">{header}</div>
+        {header}
         <div className="blind-wait">{list && cur === null ? 'No puzzles left at this length – try another one.' : <Spinner />}</div>
       </div>
     );
-  return <BlindPlayer key={`${cur.id}:${depth}:${level}`} puzzle={cur} depth={depth} header={header} onDone={onDone} onNext={next} />;
+  return <BlindPlayer key={`${cur.id}:${depth}:${level}`} puzzle={cur} depth={depth} header={header} onDone={onDone} onNext={() => next()} />;
 }
 
 function BlindPlayer({ puzzle, depth, header, onDone, onNext }: { puzzle: Puzzle; depth: Depth; header: React.ReactNode; onDone: (ok: boolean) => void; onNext: () => void }) {
@@ -314,7 +321,7 @@ function BlindPlayer({ puzzle, depth, header, onDone, onNext }: { puzzle: Puzzle
 
   return (
     <div className="page pz-play blind">
-      <div className="pz-top">{header}</div>
+      {header}
       <div className="board-layout">
         <div className="board-col">
           <Board

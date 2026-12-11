@@ -8,6 +8,7 @@ import { Board } from '../components/Board';
 import { Icon, LinkButton, Section, SideBadge, Tag } from '../components/ui';
 import { fenAfter } from '../lib/chess';
 import { readyCount, useStore } from '../lib/store';
+import { useActivities } from '../lib/resume';
 import { href } from '../lib/router';
 
 const STEPS = [
@@ -19,7 +20,7 @@ const STEPS = [
 
 const TILES = [
   { to: '#/library', icon: 'book', title: 'Learn an opening', text: `Guided lessons for ${OPENINGS.length} openings` },
-  { to: '#/train', icon: 'target', title: 'Train my moves', text: 'Play your saved lines from memory' },
+  { to: '#/train', icon: 'target', title: 'Train', text: 'Openings, tactics, endgames – with a timer and streaks' },
   { to: '#/puzzles', icon: 'puzzle', title: 'Solve puzzles', text: 'Tactics from easy to master level' },
   { to: '#/endgames', icon: 'flag', title: 'Practise endgames', text: `${TOPICS.length} must-know endings, step by step` },
 ];
@@ -53,6 +54,7 @@ export function HomePage() {
   const startedLesson = !!lastLesson;
 
   const due = readyCount(s.repertoires, s.training);
+  const acts = useActivities();
   const egStarted = Object.keys(s.endgames ?? {}).length > 0;
   const isNew = !startedLesson && !egStarted && s.repertoires.every((r) => r.example);
   const featured = ['italian', 'caro-kann', 'london'].map((id) => getOpening(id)!);
@@ -68,6 +70,21 @@ export function HomePage() {
               : 'Here’s what to do next.'}
           </p>
           <NextStep due={due} lastOpening={lastOpening} lastChapter={lastChapter} isNew={isNew} />
+          {acts.length > 0 && (
+            <div className="continue-list home-continue">
+              <span className="kicker">Continue where you left off</span>
+              {acts.slice(0, 2).map((a) => (
+                <a key={a.kind} className="card continue-row" href={a.href}>
+                  <Icon name="play" size={16} />
+                  <span className="grow">
+                    <strong className="clamp-1">{a.title}</strong>
+                    {a.detail && <span className="muted small clamp-1">{a.detail}</span>}
+                  </span>
+                  <Icon name="right" size={16} />
+                </a>
+              ))}
+            </div>
+          )}
         </div>
         <div className="home-hero-board" aria-hidden>
           <Board
@@ -194,7 +211,7 @@ function NextStep({
             About {minutes} minute{minutes > 1 ? 's' : ''}{batch === due ? '' : ` for the first ${batch}`}.
           </span>
         </div>
-        <LinkButton href="#/train" variant="primary" size="lg" icon="play">
+        <LinkButton href="#/train/lines" variant="primary" size="lg" icon="play">
           Start training
         </LinkButton>
         {resume && (

@@ -1,5 +1,5 @@
 import { playSound } from '../lib/sound';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DrawShape } from '@lichess-org/chessground/draw';
 import type { Key } from '@lichess-org/chessground/types';
 import { getOpening } from '../data/openings';
@@ -19,6 +19,8 @@ import { SourceList } from './Sources';
 import { IfTheyGoWrong } from '../components/IfTheyGoWrong';
 import { trapsFor } from '../data/traps';
 import { useFocusMode } from '../lib/focus';
+import { SessionBar } from '../components/SessionBar';
+import { clearResume, noteActivity, readResume, writeResume } from '../lib/resume';
 import { planMarks } from '../lib/planArrows';
 import { replyFactor } from '../lib/settings';
 
@@ -230,6 +232,38 @@ function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; 
   useEffect(() => {
     if (started) visitChapter(opening.id, chapter.id);
   }, [started, opening.id, chapter.id]);
+
+  // Keep your place: the line, phase and move are saved per chapter, so leaving (Back, another tab,
+  // closing the app) and returning carries on from the same move. Restored once the lines have loaded.
+  type Snap = { lineId: string; phase: Phase; ply: number; reached: number; learned: string[]; misses: Record<string, number> };
+  const resumeKey = `lesson|${opening.id}|${chapter.id}`;
+  const pendingResume = useRef<Snap | null>(readResume<Snap>(resumeKey, 14 * 86400000));
+  useEffect(() => {
+    const r = pendingResume.current;
+    if (!r || branchesLoading || extLoading) return;
+    pendingResume.current = null;
+    const i = lines.findIndex((l) => l.id === r.lineId);
+    if (i < 0 || r.reached === 0) return;
+    const len = lines[i].steps.length;
+    setLearned(r.learned);
+    setMisses(r.misses);
+    setPhase(r.phase);
+    setLineIdx(i);
+    setPly(Math.min(r.ply, len));
+    setReached(Math.min(r.reached, len));
+    setStarted(true);
+  }, [branchesLoading, extLoading, lines]);
+  useEffect(() => {
+    if (pendingResume.current) return;
+    if (!started) return clearResume(resumeKey);
+    writeResume<Snap>(resumeKey, { lineId: line.id, phase, ply: reached, reached, learned, misses });
+    noteActivity({
+      kind: 'lesson',
+      title: `Lesson: ${opening.name}`,
+      detail: chapter.title,
+      href: href(`/lesson/${opening.id}`, { chapter: chapter.id }),
+    });
+  }, [started, line.id, phase, reached, learned, misses, resumeKey, opening, chapter]);
 
   // If the line got shorter (depth change), pull the position back inside it.
   useEffect(() => {
@@ -845,13 +879,23 @@ function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; 
 
   return (
     <div className="page lesson-page">
-      <nav className="crumbs" aria-label="Breadcrumb">
-        <a href="#/library">Library</a>
-        <Icon name="right" size={14} />
-        <a href={`#/opening/${opening.id}`}>{opening.name}</a>
-        <Icon name="right" size={14} />
-        <span>Lesson</span>
-      </nav>
+      {started ? (
+        <SessionBar
+          title={opening.name}
+          detail={`${chapter.title}${practicing ? ' · practice' : ''}`}
+          progress={N ? reached / N : 0}
+          endHref={`#/opening/${opening.id}`}
+          endLabel="End lesson"
+        />
+      ) : (
+        <nav className="crumbs" aria-label="Breadcrumb">
+          <a href="#/library">Library</a>
+          <Icon name="right" size={14} />
+          <a href={`#/opening/${opening.id}`}>{opening.name}</a>
+          <Icon name="right" size={14} />
+          <span>Lesson</span>
+        </nav>
+      )}
 
       <div className="board-layout">
         <div className="board-col">

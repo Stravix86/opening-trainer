@@ -8,6 +8,8 @@ import type { Key } from '@lichess-org/chessground/types';
 import { Button, EmptyState, Icon, LinkButton, Section, Spinner } from '../components/ui';
 import { formatLine, sideName, turnOf, type Side } from '../lib/chess';
 import { useFocusMode } from '../lib/focus';
+import { SessionBar } from '../components/SessionBar';
+import { noteActivity, readResume, writeResume } from '../lib/resume';
 import { href, navigate, useRoute } from '../lib/router';
 import { getState, useStore, type WoodpeckerSet } from '../lib/store';
 import {
@@ -232,7 +234,7 @@ function PuzzleHome() {
       <div className="page-head compact">
         <div>
           <h1>Puzzles</h1>
-          <p className="lead">Hard, real-game tactics from easy to master level. Solve them right, not fast.</p>
+          <p className="lead">Tactics win games. Press Start – the puzzles adjust to your level as you go. Solve them right, not fast.</p>
         </div>
       </div>
 
@@ -248,10 +250,15 @@ function PuzzleHome() {
           </span>
         </div>
         <div className="pz-go">
-          <PzControls prefs={prefs} rating={pz.rating} />
           <LinkButton href={href('/puzzles/play', { mode: 'rated' })} variant="primary" size="lg" icon="play">
-            {prefs.rated ? 'Start rated puzzles' : 'Start casual puzzles'}
+            {prefs.rated ? 'Start puzzles' : 'Start casual puzzles'}
           </LinkButton>
+          <details className="pz-opts">
+            <summary>
+              <Icon name="sliders" size={14} /> {prefs.rated ? 'Rated' : 'Casual'} · difficulty and options
+            </summary>
+            <PzControls prefs={prefs} rating={pz.rating} />
+          </details>
         </div>
       </section>
 
@@ -268,58 +275,73 @@ function PuzzleHome() {
         </a>
       )}
 
-      <div className="home-tiles">
-        <a className="home-tile" href="#/puzzles/woodpecker">
-          <span className="ht-icon">
-            <Icon name="retry" size={22} />
+      {due > 0 && (
+        <a className="card pz-continue pz-misses" href={href('/puzzles/play', { mode: 'review' })}>
+          <Icon name="alert" size={20} />
+          <span className="grow">
+            <strong>Fix {due} puzzle{due > 1 ? 's' : ''} you missed</strong>
+            <span className="muted small block">They come back on a schedule until you solve them cleanly.</span>
           </span>
-          <span className="ht-text">
-            <strong>Woodpecker method</strong>
-            <span className="muted small">The same set again and again, faster each cycle</span>
-          </span>
-          <Icon name="right" size={16} className="ht-arrow" />
+          <Icon name="right" size={16} />
         </a>
-        <a className="home-tile" href={href('/puzzles/play', { mode: 'calc' })}>
-          <span className="ht-icon">
-            <Icon name="target" size={22} />
-          </span>
-          <span className="ht-text">
-            <strong>Hard calculation</strong>
-            <span className="muted small">{deep ? `${deep} long puzzles, ` : ''}4+ moves deep, rated 1900 and up</span>
-          </span>
-          <Icon name="right" size={16} className="ht-arrow" />
-        </a>
-        <a className="home-tile" href="#/puzzles/blind">
-          <span className="ht-icon">
-            <Icon name="eye" size={22} />
-          </span>
-          <span className="ht-text">
-            <strong>Blind tactics</strong>
-            <span className="muted small">Read the moves, picture the board, find the tactic</span>
-          </span>
-          <Icon name="right" size={16} className="ht-arrow" />
-        </a>
-        <a className="home-tile" href="#/puzzles/themes">
-          <span className="ht-icon">
-            <Icon name="layers" size={22} />
-          </span>
-          <span className="ht-text">
-            <strong>By theme</strong>
-            <span className="muted small">Forks, pins, sacrifices, mates, endgames…</span>
-          </span>
-          <Icon name="right" size={16} className="ht-arrow" />
-        </a>
-        <a className="home-tile" href={href('/puzzles/play', { mode: 'review' })}>
-          <span className="ht-icon">
-            <Icon name="alert" size={22} />
-          </span>
-          <span className="ht-text">
-            <strong>Review my misses</strong>
-            <span className="muted small">{Object.keys(pz.review).length ? `${Object.keys(pz.review).length} in your pile` : 'Missed puzzles come back here'}</span>
-          </span>
-          {due > 0 && <span className="rb-due">{due} due</span>}
-          <Icon name="right" size={16} className="ht-arrow" />
-        </a>
+      )}
+
+      <div>
+        <h2 className="home-h2">Other ways to practise</h2>
+        <p className="muted small pz-guide">
+          New to puzzles? Stick with the button above, or learn one pattern at a time by theme. The rest are for when puzzles start to feel
+          easy.
+        </p>
+        <div className="pz-ways">
+          {[
+            {
+              href: '#/puzzles/themes',
+              icon: 'layers',
+              title: 'By theme',
+              text: 'One pattern at a time: forks, pins, mates in two…',
+              level: 'Any level',
+            },
+            {
+              href: href('/puzzles/play', { mode: 'review' }),
+              icon: 'retry',
+              title: 'Review my misses',
+              text: Object.keys(pz.review).length ? `${Object.keys(pz.review).length} in your pile` : 'Puzzles you miss come back here',
+              level: 'Any level',
+            },
+            {
+              href: '#/puzzles/woodpecker',
+              icon: 'retry',
+              title: 'Woodpecker method',
+              text: 'Solve the same set again and again until it’s automatic',
+              level: 'Intermediate',
+            },
+            {
+              href: '#/puzzles/blind',
+              icon: 'eye',
+              title: 'Blind tactics',
+              text: 'Read the moves, picture the board, then find the tactic',
+              level: 'Advanced',
+            },
+            {
+              href: href('/puzzles/play', { mode: 'calc' }),
+              icon: 'target',
+              title: 'Hard calculation',
+              text: `${deep ? `${deep} long puzzles, ` : ''}4+ moves deep, rated 1900 and up`,
+              level: 'Advanced',
+            },
+          ].map((t) => (
+            <a key={t.title} className="pz-way" href={t.href}>
+              <span className="ht-icon">
+                <Icon name={t.icon} size={20} />
+              </span>
+              <span className="pz-way-text">
+                <strong>{t.title}</strong>
+                <span className="muted small">{t.text}</span>
+              </span>
+              <span className={`pz-level lvl-${t.level.split(' ')[0].toLowerCase()}`}>{t.level}</span>
+            </a>
+          ))}
+        </div>
       </div>
 
       <div>
@@ -513,7 +535,7 @@ function PuzzlePlayer({ puzzle, onDone, onNext, nextLabel = 'Next puzzle', delta
 
   return (
     <div className="page pz-play">
-      <div className="pz-top">{header}</div>
+      {header}
       <div className="board-layout">
         <div className="board-col">
           <Board
@@ -690,8 +712,13 @@ function PlayPage() {
     return pickPuzzle(list, { target: targetRating(rating), theme: mode === 'theme' ? theme : undefined, avoid: seen.current });
   };
 
-  const next = () => {
-    const p = pick();
+  const resumeKey = `pz|${mode}|${theme ?? ''}`;
+  const next = (first = false) => {
+    // Coming back (Back button, another tab) shows the puzzle you were on, unless you already finished it.
+    const savedId = first ? readResume<{ id: string; at: number }>(resumeKey, 86400000) : null;
+    const savedP = savedId && list ? list.find((x) => x.id === savedId.id) : undefined;
+    const unsolved = savedP && !((getPz().history[savedP.id]?.at ?? 0) > savedId!.at);
+    const p = unsolved ? savedP! : pick();
     setDelta(null);
     if (!p) {
       setEmpty(true);
@@ -701,11 +728,17 @@ function PlayPage() {
     seen.current.add(p.id);
     setEmpty(false);
     setCur(p);
+    writeResume(resumeKey, { id: p.id, at: Date.now() });
+    noteActivity({
+      kind: 'puzzles',
+      title: mode === 'theme' && theme ? `Puzzles: ${themeLabel(theme)}` : `Puzzles: ${MODE_LABEL[mode]}`,
+      href: href('/puzzles/play', { mode, theme }),
+    });
   };
 
   useEffect(() => {
     seen.current = new Set();
-    if (list) next();
+    if (list) next(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [list, mode, theme]);
 
@@ -748,19 +781,11 @@ function PlayPage() {
     );
 
   const header = (
-    <>
-      <a href="#/puzzles" className="link small">
-        <Icon name="left" size={15} /> Puzzles
-      </a>
-      <span className="pz-mode">
-        {mode === 'theme' && theme ? themeLabel(theme) : MODE_LABEL[mode]}
-        {session.tried > 0 && (
-          <span className="muted">
-            {' '}
-            · {session.solved}/{session.tried}
-          </span>
-        )}
-      </span>
+    <SessionBar
+      title={mode === 'theme' && theme ? themeLabel(theme) : MODE_LABEL[mode]}
+      detail={session.tried > 0 ? `${session.solved} of ${session.tried} solved this session` : 'Find the best move'}
+      endHref="#/puzzles"
+    >
       {mode !== 'review' &&
         (prefs.rated ? (
           <span className="pz-badge" title="Your puzzle rating">
@@ -771,7 +796,7 @@ function PlayPage() {
             Casual
           </span>
         ))}
-    </>
+    </SessionBar>
   );
 
   const info = (
@@ -792,7 +817,7 @@ function PlayPage() {
     </div>
   );
 
-  return <PuzzlePlayer key={cur.id} puzzle={cur} onDone={onDone} onNext={next} delta={mode === 'review' || !prefs.rated ? null : delta} header={header} info={info} />;
+  return <PuzzlePlayer key={cur.id} puzzle={cur} onDone={onDone} onNext={() => next()} delta={mode === 'review' || !prefs.rated ? null : delta} header={header} info={info} />;
 }
 
 const getPz = () => getState().puzzles;
@@ -1092,15 +1117,14 @@ function WoodpeckerRun({ setId }: { setId: string }) {
     );
 
   const header = (
-    <>
-      <a href="#/puzzles/woodpecker" className="link small">
-        <Icon name="left" size={15} /> Sets
-      </a>
-      <span className="pz-mode">
-        Cycle {set.cycles.length} · {pos + 1}/{set.ids.length}
-      </span>
-      <span className="pz-badge">{formatMs((last?.ms ?? 0))}</span>
-    </>
+    <SessionBar
+      title={`Woodpecker: ${set.name}`}
+      detail={`Cycle ${set.cycles.length} · puzzle ${pos + 1} of ${set.ids.length}`}
+      progress={(pos + 1) / set.ids.length}
+      endHref="#/puzzles/woodpecker"
+    >
+      <span className="pz-badge">{formatMs(last?.ms ?? 0)}</span>
+    </SessionBar>
   );
 
   return (

@@ -149,13 +149,37 @@ and finished lessons. Sound, volume and the two groups can be switched in Settin
 are only written out; the player pictures them and enters the winning move by tapping squares on the old board or
 typing it.
 
+## Train: every part of your game
+
+`#/train` (`src/pages/TrainHub.tsx`) is the one place to practise. It shows:
+
+- **Today:** minutes trained against a daily goal (10–60 min), the day streak, and one Start button that
+  suggests what to do next.
+- **A session timer** (10–60 min) that shows in the top bar and on every learning screen; tap it to pause.
+- **Continue where you left off:** your latest unfinished lesson, line session, bot game, puzzle, endgame,
+  classic game or study.
+- **Train by area:** opening lines, tactics, calculation (blind tactics, long puzzles), middlegame (guess
+  the move in famous games), endgames, and checking your own online games against master moves. Each area
+  shows its status and your time this week.
+- **This week** (minutes per day and per area) and **achievements**, worked out from your progress
+  (`src/lib/achievements.ts`).
+
+Time is counted per area only while you're actively training: the tab is visible and you've touched it in the
+last two minutes (`src/lib/trainLog.ts`, kept under `ot.trainlog.v1` and included in the backup file).
+
+**Keep your place.** Every learning screen has the same bar at the top with a clear **End session** button,
+even in phone focus mode (`src/components/SessionBar.tsx`). Lessons, line sessions, bot games, puzzles,
+blind tactics, endgames, classic games and studies save where you are (`src/lib/resume.ts`), so the Back
+button, switching tabs or closing the app never loses it. A line session has its own address, so Back
+returns to the overview, which offers to resume it.
+
 ## Spaced repetition
 
 Each repertoire line has a stage 0–5. A clean run moves it up a stage and schedules it 1, 3, 7, 16 or
 35 days out; any mistake (or revealing the answer) resets it to stage 0 and it's due again immediately.
 Stage 3+ counts as "Known well".
 
-The Train page plans each session instead of showing every untrained line at once: first lines you got
+The Opening lines page (Train › Opening lines) plans each session instead of showing every untrained line at once: first lines you got
 wrong, then lines due for review, then a few new lines (3, 5 or 10, set in Options) from one opening at a
 time – the one you pick, or the one you're furthest into. Only when that opening runs out does the next one
 start. The Train badge and the home page count the same session.

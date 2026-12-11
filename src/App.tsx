@@ -9,6 +9,9 @@ import { LessonPage } from './pages/Lesson';
 import { AnalysisPage } from './pages/Analysis';
 import { RepertoirePage } from './pages/Repertoire';
 import { TrainPage } from './pages/Train';
+import { TrainHub } from './pages/TrainHub';
+import { TimerPill, TimerWatcher } from './components/TimerPill';
+import { addTime, type Area } from './lib/trainLog';
 import { AboutPage } from './pages/About';
 import { StudiesPage, StudyPage } from './pages/Studies';
 import { MastersPage, MyGamesPage } from './pages/Games';
@@ -30,7 +33,7 @@ const NAV = [
   { path: 'endgames', label: 'Endgames', icon: 'flag', text: 'Essential endgames, step by step' },
   { path: 'masters', label: 'Masters', icon: 'crown', text: 'Openings played by famous players' },
   { path: 'repertoire', label: 'Repertoire', icon: 'tree', text: 'Your own openings, saved in folders' },
-  { path: 'train', label: 'Train', icon: 'target', text: 'Practise your saved lines from memory' },
+  { path: 'train', label: 'Train', icon: 'target', text: 'Train every part of your game: openings, tactics, endgames…' },
 ];
 const MORE = [
   { path: 'play', label: 'Play a bot', icon: 'play', text: 'Practise openings against bots, with a coach' },
@@ -82,6 +85,42 @@ function TabIcon({ name }: { name: string }) {
       <path className="ti-line" d={i.line} />
     </svg>
   );
+}
+
+/** Which part of the game a page trains, for the training-time log. */
+function areaFor(parts: string[], q: URLSearchParams): Area | null {
+  const [a, b] = parts;
+  if (a === 'lesson' || a === 'play' || (a === 'train' && (b === 'lines' || q.has('rep') || q.has('line')))) return 'openings';
+  if (a === 'puzzles') {
+    if (b === 'blind' || (b === 'play' && q.get('mode') === 'calc')) return 'calculation';
+    if (b === 'play' || (b === 'woodpecker' && parts[2])) return 'tactics';
+  }
+  if (a === 'endgames' && b) return 'endgames';
+  if (a === 'classics' && b) return 'middlegame';
+  if (a === 'games') return 'review';
+  return null;
+}
+
+/** Counts time while you're actively training: the tab is visible and you touched it in the last two minutes. */
+function useTrainingClock(area: Area | null) {
+  useEffect(() => {
+    if (!area) return;
+    let lastInput = Date.now();
+    let tick = Date.now();
+    const bump = () => (lastInput = Date.now());
+    const evs = ['pointerdown', 'keydown', 'touchstart', 'wheel'] as const;
+    evs.forEach((e) => window.addEventListener(e, bump, { passive: true }));
+    const t = setInterval(() => {
+      const now = Date.now();
+      const dt = (now - tick) / 1000;
+      tick = now;
+      if (document.visibilityState === 'visible' && now - lastInput < 120000) addTime(area, Math.min(dt, 10));
+    }, 5000);
+    return () => {
+      clearInterval(t);
+      evs.forEach((e) => window.removeEventListener(e, bump));
+    };
+  }, [area]);
 }
 
 function useDueCount() {
@@ -172,6 +211,7 @@ export default function App() {
   const route = useRoute();
   const top = route.parts[0] ?? '';
   const due = useDueCount();
+  useTrainingClock(areaFor(route.parts, route.query));
 
   useEffect(() => {
     const titles: Record<string, string> = {
@@ -228,7 +268,7 @@ export default function App() {
       page = <RepertoirePage id={route.parts[1]} />;
       break;
     case 'train':
-      page = <TrainPage />;
+      page = route.parts[1] === 'lines' || route.query.has('rep') || route.query.has('line') ? <TrainPage /> : <TrainHub />;
       break;
     case 'about':
       page = <AboutPage />;
@@ -307,7 +347,9 @@ export default function App() {
           ))}
           <MoreMenu active={inMore ? activeNav : ''} />
         </nav>
+        <TimerPill />
       </header>
+      <TimerWatcher />
       <main key={top + (route.parts[1] ?? '')}>{page}</main>
       <nav className="tabbar" aria-label="Main (mobile)">
         {MOBILE_TABS.map((n) => (

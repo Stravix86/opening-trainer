@@ -201,7 +201,7 @@ function Overview({ reps, onNew }: { reps: Repertoire[]; onNew: (side: Side) => 
           </div>
         </div>
         {(total.due > 0 || reps.some((r) => stats[r.id].m.new > 0)) && (
-          <LinkButton variant="primary" icon="target" href="#/train">
+          <LinkButton variant="primary" icon="target" href="#/train/lines">
             {total.due > 0 ? 'Train due lines' : 'Start training'}
           </LinkButton>
         )}
@@ -333,7 +333,7 @@ function RepTile({ rep, s }: { rep: Repertoire; s: RepStats }) {
         </div>
         <span className="rt-actions">
           {s.lines > 0 && (
-            <LinkButton size="sm" variant={s.due ? 'primary' : 'secondary'} icon="target" href={href('/train', { rep: rep.id })}>
+            <LinkButton size="sm" variant={s.due ? 'primary' : 'secondary'} icon="target" href={href('/train/lines', { rep: rep.id })}>
               Train
             </LinkButton>
           )}
@@ -764,7 +764,7 @@ function Builder({ rep }: { rep: Repertoire }) {
           </div>
         </div>
         <div className="rh-actions">
-          <LinkButton variant="primary" size="sm" icon="target" href={href('/train', { rep: rep.id })}>
+          <LinkButton variant="primary" size="sm" icon="target" href={href('/train/lines', { rep: rep.id })}>
             Train
           </LinkButton>
           <Menu
@@ -1062,7 +1062,7 @@ function LinesList({ rep, lines, active, onPick }: { rep: Repertoire; lines: str
               </span>
             )}
             <span className={`rl-dot m-${m}`} title={MASTERY_LABEL[m]} />
-            <a className="icon-btn" href={href('/train', { rep: rep.id, line: movesParam(r.line) })} aria-label="Practise this line" title="Practise this line">
+            <a className="icon-btn" href={href('/train/lines', { rep: rep.id, line: movesParam(r.line) })} aria-label="Practise this line" title="Practise this line">
               <Icon name="target" size={17} />
             </a>
           </div>

@@ -12,6 +12,8 @@ import { moverOutcome, outcome, probe, tbCovers, type TbResult } from '../lib/ta
 import { TOPICS, getTopic } from '../data/endgames';
 import { CATEGORY_LABEL, LEVEL_LABEL, STAGE_LABEL, type EgCategory, type EgDrill, type EgSection, type EgTopic } from '../data/endgames/types';
 import { replyFactor } from '../lib/settings';
+import { SessionBar } from '../components/SessionBar';
+import { noteActivity, readResume, writeResume } from '../lib/resume';
 
 /* =====================================================================
    Progress helpers
@@ -242,7 +244,18 @@ function TopicPage({ topic, item }: { topic: EgTopic; item?: string }) {
   const idOf = (it: ItemRef) => `${it.kind}:${rawId(it)}`;
   const fromUrl = item ? items.find((i) => idOf(i) === item || rawId(i) === item) : undefined;
   const firstOpen = items.find((it) => (it.kind === 'section' ? !progress?.sections.includes(it.s.id) : !progress?.drills[it.d.id]?.clean));
-  const [cur, setCur] = useState<string>(() => idOf(fromUrl ?? firstOpen ?? items[0]));
+  // Without a step in the address, carry on from the step you were on last time.
+  const [cur, setCur] = useState<string>(() => {
+    const saved = readResume<string>(`eg|${topic.id}`, 30 * 86400000);
+    const savedItem = saved ? items.find((i) => idOf(i) === saved) : undefined;
+    return idOf(fromUrl ?? savedItem ?? firstOpen ?? items[0]);
+  });
+  useEffect(() => {
+    writeResume(`eg|${topic.id}`, cur);
+    const it = items.find((i) => idOf(i) === cur);
+    noteActivity({ kind: 'endgame', title: `Endgame: ${topic.title}`, detail: it ? (it.kind === 'section' ? it.s.title : it.d.title) : undefined, href: `#/endgames/${topic.id}` });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cur, topic.id]);
   const idx = items.findIndex((i) => idOf(i) === cur);
   const current = items[idx];
   const st = topicStatus(topic, progress);
@@ -255,11 +268,12 @@ function TopicPage({ topic, item }: { topic: EgTopic; item?: string }) {
 
   return (
     <div className="page eg-topic">
-      <nav className="crumbs">
-        <a href="#/endgames">Endgames</a>
-        <Icon name="right" size={14} />
-        <span>{topic.title}</span>
-      </nav>
+      <SessionBar
+        title={topic.title}
+        detail={`Step ${idx + 1} of ${items.length} · ${st.done}/${st.total} done`}
+        progress={st.done / st.total}
+        endHref="#/endgames"
+      />
 
       <div className="board-layout eg-layout">
         <div className="board-col">
@@ -887,11 +901,7 @@ function PracticePage() {
   const cur = queue[i];
   return (
     <div className="page eg-topic">
-      <nav className="crumbs">
-        <a href="#/endgames">Endgames</a>
-        <Icon name="right" size={14} />
-        <span>Mixed practice</span>
-      </nav>
+      <SessionBar title="Mixed endgame practice" detail={`Position ${i + 1} of ${queue.length}`} progress={i / queue.length} endHref="#/endgames" />
       <div className="board-layout eg-layout">
         <div className="board-col">
           <DrillPlayer key={cur.t.id + cur.d.id} topicId={cur.t.id} drill={cur.d} onNext={() => setI(i + 1)} compact />
