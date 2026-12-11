@@ -8,6 +8,7 @@ import type { Lesson, LessonChapter, LessonStep, Opening } from '../data/types';
 import { Board, parseShapes } from '../components/Board';
 import { MoveList, useArrowKeys } from '../components/MoveList';
 import { DbPicker, ExplorerPanel } from '../components/ExplorerPanel';
+import { BoardTop, EngineStrip, MoveStrip } from '../components/BoardTop';
 import { EnginePanel } from '../components/EnginePanel';
 import { AddToRepertoireDialog } from '../components/AddToRepertoire';
 import { Button, EmptyState, Icon, LinkButton, Section, SideBadge } from '../components/ui';
@@ -622,7 +623,9 @@ function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; 
             </Button>
           </div>
         )}
-        <EnginePanel fen={fen} enabled={engineOn} plyOffset={line.length} onPlay={(san) => setExplore({ ...explore, moves: [...explore.moves, san] })} />
+        <div className="hide-phone">
+          <EnginePanel fen={fen} enabled={engineOn} plyOffset={line.length} onPlay={(san) => setExplore({ ...explore, moves: [...explore.moves, san] })} />
+        </div>
         <ExplorerPanel fen={fen} onPlay={(san) => setExplore({ ...explore, moves: [...explore.moves, san] })} maxRows={6} />
       </div>
     );
@@ -901,6 +904,21 @@ function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; 
 
       <div className="board-layout">
         <div className="board-col">
+          {started && (
+            <BoardTop>
+              {explore ? (
+                <MoveStrip sans={boardSans} ply={boardSans.length} classFor={(i) => (i >= explore.base ? 'xp' : undefined)} />
+              ) : (
+                <MoveStrip sans={sans.slice(0, reached)} ply={ply} onSelect={goto} classFor={(i) => (i < skip ? 'pre' : undefined)} label="Your first move is next" />
+              )}
+              <EngineStrip
+                fen={fen}
+                enabled={engineOn && (!!explore || engineAllowed)}
+                plyOffset={boardSans.length}
+                onPlay={(san) => setExplore(explore ? { ...explore, moves: [...explore.moves, san] } : { base: reached, moves: [san] })}
+              />
+            </BoardTop>
+          )}
           <Board fen={fen} orientation={orientation} movable={movable} onMove={onMove} lastMove={lastMove} shapes={shapes} highlights={flash} />
           <div className="board-controls">
             <button className="icon-btn step-btn" onClick={prev} aria-label="Previous move" disabled={!explore && ply === 0}>
@@ -979,7 +997,7 @@ function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; 
 
           {body}
           {engineAllowed && !explore && engineOn && (
-            <div className="card tight">
+            <div className="card tight hide-phone">
               <EnginePanel fen={fen} enabled plyOffset={boardSans.length} onPlay={(san) => setExplore({ base: reached, moves: [san] })} />
             </div>
           )}

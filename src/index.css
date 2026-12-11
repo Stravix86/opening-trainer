@@ -6575,3 +6575,81 @@ ul.ideas li:last-child { margin-bottom: 0; }
   .ses-end-short { display: inline; }
   .ses-row { gap: 8px; }
 }
+
+/* ---------- Above the board on phones: one-line moves and engine ---------- */
+.board-top { display: none; }
+@media (max-width: 720px) {
+  .board-top { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; min-width: 0; }
+  .hide-phone { display: none !important; }
+}
+.move-strip {
+  display: flex; align-items: center; gap: 2px; overflow-x: auto; white-space: nowrap; scrollbar-width: none;
+  padding: 5px 6px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border);
+  font-size: 13.5px; min-height: 34px; scroll-behavior: smooth;
+}
+.move-strip::-webkit-scrollbar { display: none; }
+.ms-item { display: inline-flex; align-items: center; flex: none; }
+.ms-no { color: var(--text-3); padding: 0 1px 0 6px; font-size: 12.5px; }
+.ms-item:first-child .ms-no { padding-left: 2px; }
+.ms-mv { border: 0; background: none; color: var(--text); font: inherit; padding: 2px 5px; border-radius: 6px; cursor: pointer; }
+.ms-mv:disabled { cursor: default; color: var(--text); }
+.ms-mv.current { background: var(--accent); color: #fff; font-weight: 650; }
+.ms-mv.pre { color: var(--text-2); }
+.ms-mv.xp { color: var(--accent-text); }
+.ms-empty { color: var(--text-2); font-family: var(--font-sans, inherit); font-size: 13px; padding: 0 4px; }
+.engine-strip { display: flex; flex-direction: column; gap: 2px; }
+.es-line {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; text-align: left; cursor: pointer;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 8px; padding: 4px 8px; font-size: 13px;
+}
+.es-eval { flex: none; min-width: 44px; text-align: center; font-weight: 700; font-size: 12.5px; padding: 1px 6px; border-radius: 5px; background: #e8e8e8; color: #111; }
+.es-eval.neg { background: #2a2a2a; color: #f2f2f2; border: 1px solid var(--border); }
+.es-pv { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
+.es-line:first-child .es-pv { color: var(--text); }
+.es-depth { flex: none; font-size: 11px; color: var(--text-2); }
+.ms-mv.brill { color: #4fb3e8; font-weight: 650; }
+.ms-mv.noted { text-decoration: underline dotted; text-underline-offset: 3px; }
+.ms-mv.mistake { color: var(--bad); }
+.ms-mv.draft { color: var(--text-2); font-style: italic; }
+.ms-mv.current.mistake, .ms-mv.current.brill { color: #fff; }
+
+/* Blind tactics: the moves to picture above the board (phones), options in a small pop-over */
+.blind-top { display: none; }
+@media (max-width: 720px) {
+  .blind-top { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }
+  .blind-top-say { font-size: 13.5px; color: var(--text-2); }
+  .blind-top .blind-moves { margin: 0; padding: 8px 10px; font-size: 17px; }
+}
+.blind-opts { position: relative; flex: none; }
+.blind-opts > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; font-size: 12.5px; }
+.blind-opts > summary::-webkit-details-marker { display: none; }
+.blind-opts-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: min(320px, 88vw); padding: 12px; box-shadow: var(--shadow-lg); }
+.blind-opts-pop .blind-head { flex-wrap: wrap; margin: 0; }
+@media (max-width: 720px) {
+  body.focus .pz-play .blind-help { order: 4; }
+  body.focus .pz-play .board-col .board-top { align-self: stretch; }
+}
+
+/* ---------- Phone "More" sheet: a compact 4-column grid + one footer row ---------- */
+.sheet { display: block; padding: 6px 12px calc(12px + env(safe-area-inset-bottom)); max-height: 70svh; overflow-y: auto; }
+.sheet-grip { margin: 2px auto 10px; }
+.sheet-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.sheet .sheet-item { padding: 10px 2px 8px; gap: 5px; background: none; font-size: 11.5px; font-weight: 600; line-height: 1.2; border-radius: 12px; }
+.sheet .sheet-item:active, .sheet .sheet-item:hover { background: var(--surface-2); }
+.sheet .sheet-item .icon {
+  width: 40px; height: 40px; padding: 10px; border-radius: 12px; box-sizing: border-box;
+  background: var(--accent-soft); color: var(--accent-text);
+}
+.sheet-foot { display: flex; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+.sheet-link {
+  flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0;
+  padding: 9px 6px; border-radius: 10px; background: var(--surface-2); border: 0; color: var(--text);
+  font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+}
+.sheet-link:hover { text-decoration: none; }
+.sheet-link.strong { flex: 1.6; background: var(--accent); color: #fff; }
+.sheet-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); flex: none; }
+.sheet-dot.ok { background: var(--ok); }
+.opening-board, .board-col { min-width: 0; }
+.board-top, .move-strip { max-width: 100%; box-sizing: border-box; }
+.move-strip { contain: inline-size; }

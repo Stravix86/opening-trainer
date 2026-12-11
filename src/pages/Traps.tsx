@@ -1,4 +1,5 @@
 import { playSound } from '../lib/sound';
+import { BoardTop, MoveStrip } from '../components/BoardTop';
 import { useEffect, useMemo, useState } from 'react';
 import type { Key } from '@lichess-org/chessground/types';
 import { Board } from '../components/Board';
@@ -290,6 +291,14 @@ function TrapPlayer({ trap }: { trap: Trap }) {
       </div>
       <div className="board-layout">
         <div className="board-col">
+          <BoardTop>
+            <MoveStrip
+              sans={interactive && !done ? sans.slice(0, ply) : sans}
+              ply={ply}
+              onSelect={mode === 'watch' ? setPly : undefined}
+              classFor={(i) => (i === trap.mistake && (mode === 'watch' || done) ? 'mistake' : undefined)}
+            />
+          </BoardTop>
           <Board
             fen={fen}
             orientation={orientation}

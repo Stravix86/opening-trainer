@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { BoardTop, MoveStrip } from '../components/BoardTop';
 import { getOpening } from '../data/openings';
 import { getLesson } from '../data/lessons';
 import type { Variation } from '../data/types';
@@ -191,6 +192,9 @@ export function OpeningPage({ id }: { id?: string }) {
 
       <div className="opening-layout">
         <div className="opening-board" style={{ scrollMarginTop: 72 }}>
+          <BoardTop>
+            <MoveStrip sans={sans} ply={shown} onSelect={setPly} />
+          </BoardTop>
           <Board fen={fenAfter(shownSans)} orientation={opening.side} lastMove={lastMoveSquares(shownSans)} />
           <div className="board-controls">
             <button className="icon-btn step-btn" onClick={() => setPly(Math.max(0, shown - 1))} aria-label="Previous move">

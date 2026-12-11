@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { BoardTop, MoveStrip } from '../components/BoardTop';
 import { SessionBar } from '../components/SessionBar';
 import { clearResume, endActivity, noteActivity, readResume, writeResume } from '../lib/resume';
 import { Chess } from 'chess.js';
@@ -659,6 +660,17 @@ function Game({ setup, initial, onRematch, onSettings }: { setup: Setup; initial
       />
       <div className="board-layout">
         <div className="board-col">
+          <BoardTop>
+            <MoveStrip
+              sans={sans}
+              ply={sans.length}
+              label={turn === me ? 'Your move' : `${bot.name} starts`}
+              classFor={(i) => {
+                const n = noteFor(i);
+                return n ? (n.kind === 'book' ? 'draft' : 'mistake') : undefined;
+              }}
+            />
+          </BoardTop>
           {bar(botSide)}
           <Board
             fen={fen}
@@ -800,6 +812,7 @@ function Game({ setup, initial, onRematch, onSettings }: { setup: Setup; initial
               </div>
             )}
 
+            <div className="hide-phone">
             <MoveList
               sans={sans}
               ply={sans.length}
@@ -809,6 +822,7 @@ function Game({ setup, initial, onRematch, onSettings }: { setup: Setup; initial
               }}
               emptyText={turn === me ? 'Your move.' : `${bot.name} starts.`}
             />
+            </div>
 
             {!result && (
               <div className="btn-row play-actions">

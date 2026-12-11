@@ -24,6 +24,7 @@ import { PuzzlesPage } from './pages/Puzzles';
 import { SettingsPage } from './pages/Settings';
 import { PlayPage } from './pages/Play';
 import { readyCount, useStore } from './lib/store';
+import { connectLichess, useLichessAuth } from './lib/lichessAuth';
 
 const NAV = [
   { path: 'library', label: 'Library', icon: 'book', text: 'All openings, each with a guided lesson' },
@@ -46,16 +47,23 @@ const MORE = [
   { path: 'settings', label: 'Settings', icon: 'sliders', text: 'Board, pieces, eval bar, Lichess sign-in' },
   { path: 'about', label: 'Help & backup', icon: 'info', text: 'How it works, save your data' },
 ];
-// Five tabs keep the phone bar roomy; everything else (Endgames included) is under More.
+// Five tabs keep the phone bar roomy; everything else (Repertoire and Endgames included) is under More.
 const MOBILE_TABS = [
+  { path: '', label: 'Home', icon: 'home' },
   { path: 'library', label: 'Learn', icon: 'learn' },
   { path: 'puzzles', label: 'Puzzles', icon: 'puzzle' },
   { path: 'train', label: 'Train', icon: 'train' },
-  { path: 'repertoire', label: 'Repertoire', icon: 'repertoire' },
 ];
+// The More sheet on phones: the most-used sections first, as a compact grid.
+const SHEET = ['repertoire', 'endgames', 'play', 'games', 'traps', 'classics', 'masters', 'discover', 'analysis', 'studies', 'courses', 'quiz'];
+const SHEET_LABEL: Record<string, string> = { play: 'Play a bot', games: 'My games', analysis: 'Analysis', classics: 'Classics', courses: 'Courses', quiz: 'Quiz' };
 
 /** Two-tone icons for the phone tab bar: a soft fill under a crisp outline. */
 const TAB_ICONS: Record<string, { fill: string; line: string }> = {
+  home: {
+    fill: 'M4 10.2 12 3.8l8 6.4V19a1.5 1.5 0 0 1-1.5 1.5H15v-6h-6v6H5.5A1.5 1.5 0 0 1 4 19z',
+    line: 'M4 10.2 12 3.8l8 6.4V19a1.5 1.5 0 0 1-1.5 1.5H15v-6h-6v6H5.5A1.5 1.5 0 0 1 4 19z',
+  },
   learn: {
     fill: 'M2.5 5.2c2.9-1.5 6-1.4 9 .8v13.6c-3-2.1-6.1-2.2-9-.7zM21.5 5.2c-2.9-1.5-6-1.4-9 .8v13.6c3-2.1 6.1-2.2 9-.7z',
     line: 'M2.5 5.2c2.9-1.5 6-1.4 9 .8v13.6c-3-2.1-6.1-2.2-9-.7zM21.5 5.2c-2.9-1.5-6-1.4-9 .8v13.6c3-2.1 6.1-2.2 9-.7z',
@@ -174,7 +182,9 @@ function MobileMore({ active }: { active: boolean }) {
     window.addEventListener('hashchange', close);
     return () => window.removeEventListener('hashchange', close);
   }, []);
-  const items = [...NAV.filter((n) => !MOBILE_TABS.some((t) => t.path === n.path)), ...MORE];
+  const all = [...NAV, ...MORE];
+  const items = SHEET.map((p) => all.find((m) => m.path === p)!).filter(Boolean);
+  const lichess = useLichessAuth().auth;
   return (
     <>
       <button className={active ? 'active' : ''} onClick={() => setOpen(true)} aria-haspopup="dialog">
@@ -187,19 +197,31 @@ function MobileMore({ active }: { active: boolean }) {
         <div className="sheet-backdrop" onClick={() => setOpen(false)}>
           <div className="sheet" role="dialog" aria-label="More sections" onClick={(e) => e.stopPropagation()}>
             <div className="sheet-grip" />
-            <a href="#/" className="sheet-item">
-              <Icon name="home" size={20} />
-              <span>Home</span>
-            </a>
-            {items.map((m) => (
-              <a key={m.path} href={`#/${m.path}`} className="sheet-item">
-                <Icon name={m.icon} size={20} />
-                <span className="si-text">
-                  <span>{m.label}</span>
-                  {m.text && <span className="si-sub">{m.text}</span>}
-                </span>
+            <div className="sheet-grid">
+              {items.map((m) => (
+                <a key={m.path} href={`#/${m.path}`} className="sheet-item">
+                  <Icon name={m.icon} size={20} />
+                  <span>{SHEET_LABEL[m.path] ?? m.label}</span>
+                </a>
+              ))}
+            </div>
+            <div className="sheet-foot">
+              {lichess ? (
+                <a href="#/settings" className="sheet-link">
+                  <span className="sheet-dot ok" /> Lichess: {lichess.username}
+                </a>
+              ) : (
+                <button className="sheet-link strong" onClick={() => connectLichess()}>
+                  <Icon name="king" size={15} /> Sign in with Lichess
+                </button>
+              )}
+              <a href="#/settings" className="sheet-link">
+                <Icon name="sliders" size={15} /> Settings
               </a>
-            ))}
+              <a href="#/about" className="sheet-link">
+                <Icon name="info" size={15} /> Help
+              </a>
+            </div>
           </div>
         </div>
       )}
@@ -361,7 +383,7 @@ export default function App() {
             <span className="tab-label">{n.label}</span>
           </a>
         ))}
-        <MobileMore active={!MOBILE_TABS.some((t) => t.path === activeNav) && top !== ''} />
+        <MobileMore active={!MOBILE_TABS.some((t) => t.path === activeNav)} />
       </nav>
       <Toasts />
     </div>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { connectLichess, useLichessAuth } from '../lib/lichessAuth';
 import { Board } from '../components/Board';
 import { AddToRepertoireDialog } from '../components/AddToRepertoire';
 import { Button, Dots, EmptyState, Icon, LinkButton, SideBadge, Spinner, Tag, toast } from '../components/ui';
@@ -237,6 +238,12 @@ export function MyGamesPage() {
     ],
   );
   const [run, setRun] = useState(jobs.length ? 1 : 0);
+  // Signed in with Lichess: your username is filled in for you.
+  const me = useLichessAuth().auth?.username ?? '';
+  useEffect(() => {
+    if (me && !lichess) setLichess(me);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [me]);
   const st = useGames(jobs, max, run);
 
   const submit = (e: React.FormEvent) => {
@@ -282,7 +289,19 @@ export function MyGamesPage() {
           Analyse my openings
         </Button>
       </form>
-      <p className="muted xsmall">Usernames are only sent to Lichess / Chess.com to download your public games. Nothing is stored anywhere else.</p>
+      <p className="muted xsmall">
+        {me ? (
+          <>Signed in with Lichess as {me}. </>
+        ) : (
+          <>
+            <button type="button" className="linkish xsmall" onClick={() => connectLichess()}>
+              Sign in with Lichess
+            </button>{' '}
+            to fill in your username automatically.{' '}
+          </>
+        )}
+        Usernames are only sent to Lichess / Chess.com to download your public games. Nothing is stored anywhere else.
+      </p>
 
       {st.status === 'idle' && (
         <EmptyState icon="target" title="Enter a username to start">

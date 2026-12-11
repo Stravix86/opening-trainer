@@ -1,0 +1,96 @@
+import { useEffect, useRef } from 'react';
+import { evalWords, formatEval, useEngine } from '../lib/engine';
+import { formatLine, turnOf } from '../lib/chess';
+import { Spinner } from './ui';
+
+/**
+ * Phones only (hidden on wider screens, where the side panel sits next to the board):
+ * a one-line move list and the engine's best lines, shown right above the board so you
+ * never have to scroll down to see where you are or what the engine thinks.
+ */
+export function BoardTop({ children }: { children: React.ReactNode }) {
+  return <div className="board-top">{children}</div>;
+}
+
+export function MoveStrip({
+  sans,
+  ply,
+  onSelect,
+  startPly = 0,
+  maxSelectable,
+  classFor,
+  label,
+}: {
+  sans: string[];
+  /** plies shown on the board (the current move is sans[ply - 1]) */
+  ply: number;
+  onSelect?: (ply: number) => void;
+  /** ply index of the first move, when the game doesn't start from move 1 */
+  startPly?: number;
+  maxSelectable?: number;
+  classFor?: (i: number) => string | undefined;
+  /** shown before the first move is played */
+  label?: string;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Keep the current move in view by scrolling the strip itself, never the page.
+    const box = ref.current;
+    const el = box?.querySelector<HTMLElement>('.ms-mv.current') ?? (ply >= sans.length ? (box?.lastElementChild as HTMLElement | null) : null);
+    if (!box || !el) return;
+    const left = el.offsetLeft - box.offsetLeft;
+    if (left < box.scrollLeft + 24) box.scrollLeft = Math.max(0, left - 24);
+    else if (left + el.offsetWidth > box.scrollLeft + box.clientWidth - 8) box.scrollLeft = left + el.offsetWidth - box.clientWidth + 24;
+  }, [ply, sans.length]);
+
+  return (
+    <div className="move-strip mono" ref={ref} aria-label="Moves">
+      {!sans.length && <span className="ms-empty">{label ?? 'Starting position'}</span>}
+      {sans.map((s, idx) => {
+        const i = idx + startPly;
+        const num = i % 2 === 0 ? `${Math.floor(i / 2) + 1}.` : idx === 0 ? `${Math.floor(i / 2) + 1}…` : '';
+        const can = onSelect && (maxSelectable === undefined || idx + 1 <= maxSelectable);
+        return (
+          <span key={idx} className="ms-item">
+            {num && <span className="ms-no">{num}</span>}
+            <button
+              type="button"
+              className={`ms-mv ${idx + 1 === ply ? 'current' : ''} ${classFor?.(idx) ?? ''}`}
+              onClick={can ? () => onSelect!(idx + 1) : undefined}
+              disabled={!can}
+            >
+              {s}
+            </button>
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+export function EngineStrip({ fen, enabled, plyOffset, onPlay, lines = 2 }: { fen: string; enabled: boolean; plyOffset: number; onPlay?: (san: string) => void; lines?: number }) {
+  const st = useEngine(fen, enabled);
+  if (!enabled) return null;
+  const toMove = turnOf(fen);
+  const from = plyOffset + (toMove === 'b' && plyOffset % 2 === 0 ? 1 : 0);
+  const shown = st.lines.filter((l) => l.pv.length).slice(0, lines);
+  return (
+    <div className="engine-strip">
+      {st.status === 'error' ? (
+        <span className="muted xsmall">Engine unavailable in this browser.</span>
+      ) : !shown.length ? (
+        <span className="muted xsmall">
+          <Spinner /> Engine thinking…
+        </span>
+      ) : (
+        shown.map((l, i) => (
+          <button key={i} className="es-line" onClick={() => onPlay?.(l.pv[0])} title={i === 0 ? evalWords(l) : 'Play the first move'}>
+            <span className={`es-eval ${(l.cp ?? 0) < 0 || (l.mate ?? 0) < 0 ? 'neg' : ''}`}>{formatEval(l)}</span>
+            <span className="es-pv mono">{formatLine(l.pv.slice(0, 8), from)}</span>
+            {i === 0 && <span className="es-depth">d{st.depth}</span>}
+          </button>
+        ))
+      )}
+    </div>
+  );
+}
