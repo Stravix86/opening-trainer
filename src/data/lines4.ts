@@ -26,6 +26,19 @@ interface Entry {
 
 const E = (o: string, id: string, name: string, eco: string, line: string, sum: string, r: Entry['r'], styles: StyleId[], notes: Entry['notes'], w: string[], b: string[], watch?: string): Entry => ({ o, id, name, eco, line, sum, r, styles, notes, w, b, watch });
 
+/** "Do this; do that" reads better as two bullets. */
+export function splitPlans(plans: string[]): string[] {
+  return plans.flatMap((p) =>
+    p.split(/;\s+/).map((part, i, all) => {
+      let t = part.trim();
+      // Capitalise a new sentence, but never a move or square ("a4 to gain space", "...c5").
+      if (i > 0 && /^[a-z]/.test(t) && !/^[a-h][1-8x]/.test(t)) t = t[0].toUpperCase() + t.slice(1);
+      if (i < all.length - 1 && !/[.!?]$/.test(t)) t += '.';
+      return t;
+    }),
+  );
+}
+
 export function plyOfLabel(label: string): number {
   const m = /^(\d+)(\.\.\.|\.)/.exec(label);
   return m ? (+m[1] - 1) * 2 + (m[2] === '...' ? 1 : 0) : -1;
@@ -377,7 +390,7 @@ const ENTRIES: Entry[] = [
     { '5.b6': 'Return the pawn.', '5...Qxb6': 'Take and develop.', '7...g6': 'A Benoni-type set-up.' },
     ['Space and a kingside attack.'], ['Queenside play.']),
   E('benko', 'benko-e3', 'Benko: 5.e3', 'A57', 'd4 Nf6 c4 c5 d5 b5 cxb5 a6 e3 g6 Nc3 Bg7 a4 O-O Ra3', 'A solid line where White keeps the pawn.', [2, 2, 4, 2, 2], ['positional'],
-    { '5.e3': 'Solid development.', '7.a4': 'Keep the b5 pawn.', '8.Ra3': 'The rook defends sideways.' },
+    { '3...b5': 'The Benko Gambit: give up the b-pawn to open the a- and b-files for your rooks and the g7-bishop.', '4...a6': 'Offer a second pawn. If White takes, your rooks get the open files.', '5...g6': 'Fianchetto: on g7 the bishop rakes the long diagonal toward a1 and b2.', '7...O-O': 'Castle, then open lines with ...axb5 or strike at d5 with ...e6 while White is still developing.', '5.e3': 'Solid development.', '7.a4': 'Keep the b5 pawn.', '8.Ra3': 'The rook defends sideways.' },
     ['Keep the extra pawn and finish development.'], ['Open the a- and b-files with ...bxa6 or ...axb5.']),
   E('englund', 'eng-hartlaub', 'Hartlaub-Charlick Gambit', 'A40', 'd4 e5 dxe5 d6 exd6 Bxd6 Nf3 Nf6 Bg5', 'Black gives a pawn for quick development and open lines.', [2, 2, 4, 2, 4], ['gambit'],
     { '2...d6': 'A gambit for development.', '3...Bxd6': 'Develop with tempo.', '5.Bg5': 'Pin and develop.' },
@@ -470,7 +483,7 @@ const ENTRIES: Entry[] = [
     { '4...Bc5': 'Let White take on f7 and attack f2 instead.', '5...Bxf2+': 'Sacrifice the bishop to drag the king out.', '6...Nxe4+': 'Another check – the white king is now exposed.' },
     ['Return material and run the king to safety.'], ['Keep checking and bring the queen in with ...Qh4.']),
   E('open-ruy', 'or-qe2', 'Open Ruy: 9.Qe2', 'C80', 'e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Nxe4 d4 b5 Bb3 d5 dxe5 Be6 Qe2 Be7 Rd1 O-O c4', 'White lines up the queen and rook against d5 and then strikes with c4.', [4, 4, 3, 2, 2], ['positional'],
-    { '9.Qe2': 'The queen supports e5 and prepares Rd1.', '10.Rd1': 'Pressure on the d5-pawn.', '11.c4': 'Attack d5 again – Black must be precise.' },
+    { '5...Nxe4': 'The Open Ruy: take the e4-pawn. White wins it back, but your pieces get very active.', '6...b5': 'Gain time on the bishop before playing ...d5, so it can’t pin your knight.', '7...d5': 'Support the e4-knight and claim your share of the centre.', '8...Be6': 'Defend d5 and develop – the main set-up of the Open Ruy.', '9...Be7': 'Develop and get ready to castle; the e4-knight stays strong.', '10...O-O': 'Castle before the d-file opens. Against c4, keep d5 with ...Nc5 and ...Qd7 or give it back for activity.', '9.Qe2': 'The queen supports e5 and prepares Rd1.', '10.Rd1': 'Pressure on the d5-pawn.', '11.c4': 'Attack d5 again – Black must be precise.' },
     ['Win the d5-pawn or open the centre.'], ['Hold d5 with ...Nc5 and ...Qd7, or give it back for activity.']),
   E('open-ruy', 'or-nbd2', 'Open Ruy: 9.Nbd2', 'C80', 'e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Nxe4 d4 b5 Bb3 d5 dxe5 Be6 Nbd2 Nc5 c3 d4', 'White challenges the e4-knight. Black keeps it active and pushes ...d4 for space.', [4, 4, 3, 2, 2], ['dynamic'],
     { '9.Nbd2': 'Challenge the strong e4-knight.', '9...Nc5': 'Step back but keep pressure on b3.', '10...d4': 'Black grabs space and opens lines for his pieces.' },
@@ -527,7 +540,7 @@ export function toChapter(e: Entry): LessonChapter {
       const k = Object.keys(e.notes).find((l) => plyOfLabel(l) === i);
       return k ? { san, text: e.notes[k] } : { san };
     }),
-    plans: { white: e.w, black: e.b },
+    plans: { white: splitPlans(e.w), black: splitPlans(e.b) },
     watchOut: e.watch,
     sources: ['lichess_online', 'masters'],
   };

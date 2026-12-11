@@ -4,7 +4,7 @@
  * and is checked with chess.js by scripts/checkLines.ts. Notes are keyed by move label ('6...Nge7').
  */
 import type { LessonChapter } from './types';
-import { plyOfLabel } from './lines4.ts';
+import { plyOfLabel, splitPlans } from './lines4.ts';
 
 export interface ChapterEntry {
   o: string; // opening id
@@ -102,7 +102,7 @@ export const CHAPTERS5: ChapterEntry[] = [
     ['Fast development and pressure on the e-file.'], ['Strong central knight on e4, the bishop pair after ...Bc5.']),
   C('danish', 'danish-declined', 'Declined (3...d5)', 'e4 e5 d4 exd4 c3 d5 exd5 Qxd5 cxd4 Nc6 Nf3 Bg4 Be2 Bb4+ Nc3',
     'Black refuses the second pawn and hits e4 at once. White gets an isolated d-pawn and free development.',
-    { '3...d5': 'Decline and strike back in the centre.', '4...Qxd5': 'The queen takes back early but is hard to chase.', '5.cxd4': 'White has an isolated d-pawn: space and open lines.', '6...Bg4': 'Pressure on d4.' },
+    { '4.exd5': 'Take: Black’s queen has to recapture early and can be chased.', '6.Nf3': 'Develop and defend d4.', '7.Be2': 'Break the pin on the f3-knight and get ready to castle.', '8.Nc3': 'Block the check with a developing move that also hits the queen.', '3...d5': 'Decline and strike back in the centre.', '4...Qxd5': 'The queen takes back early but is hard to chase.', '5.cxd4': 'White has an isolated d-pawn: space and open lines.', '6...Bg4': 'Pressure on d4.' },
     ['Develop quickly and use the space from the d-pawn.'], ['Blockade and attack the d4-pawn.']),
   C('catalan', 'closed-catalan', 'Closed Catalan', 'd4 Nf6 c4 e6 g3 d5 Bg2 Be7 Nf3 O-O O-O Nbd7 Qc2 c6 Nbd2 b6 e4 Bb7',
     'Black keeps the pawn on d5 and builds a solid wall with ...Be7 and ...c6.',
@@ -143,7 +143,7 @@ export const CHAPTERS5: ChapterEntry[] = [
     ['Space and a kingside attack with f4.'], ['...Re8, ...Bf8 and ...c6 with play against e4.']),
   C('benoni', 'benoni-taimanov', 'Facing the Taimanov Attack', 'd4 Nf6 c4 c5 d5 e6 Nc3 exd5 cxd5 d6 e4 g6 f4 Bg7 Bb5+ Nfd7 a4',
     'One of White’s most dangerous attacks against the Benoni: f4 and Bb5+.',
-    { '7.f4': 'White prepares e5.', '8.Bb5+': 'Check – and only one reply is good.', '8...Nfd7': 'The only good move: the f6-knight must go to d7.', '9.a4': 'Stops ...a6 and ...b5.' },
+    { '3...e6': 'Challenge d5. After the exchange you get the Benoni structure, with a queenside pawn majority.', '4...exd5': 'Open the e-file for your rook.', '5...d6': 'Hold back e4–e5 and get ready to fianchetto.', '6...g6': 'The bishop goes to g7, aiming down the long diagonal.', '7...Bg7': 'Develop – and be ready for the check on b5.', '7.f4': 'White prepares e5.', '8.Bb5+': 'Check – and only one reply is good.', '8...Nfd7': 'The only good move: the f6-knight must go to d7.', '9.a4': 'Stops ...a6 and ...b5.' },
     ['Push e5 and attack.'], ['...Qh4+ ideas, ...O-O and ...Re8 against e5.'],
     'After 8.Bb5+ never play 8...Nbd7?: 9.e5 dxe5 10.fxe5 Nh5 11.e6 and White is winning.'),
   C('benoni', 'benoni-fianchetto', 'Facing the Fianchetto Variation', 'd4 Nf6 c4 c5 d5 e6 Nc3 exd5 cxd5 d6 Nf3 g6 g3 Bg7 Bg2 O-O O-O a6 a4 Nbd7 Nd2 Re8 h3 Rb8',
@@ -152,7 +152,7 @@ export const CHAPTERS5: ChapterEntry[] = [
     ['Restrict Black with a4 and slow play.'], ['...b5 on the queenside and pressure on e4.']),
   C('benko', 'benko-declined', 'Declined (4.Nf3)', 'd4 Nf6 c4 c5 d5 b5 Nf3 g6 cxb5 a6 b6 Qxb6 Nc3 d6 e4 Bg7',
     'White doesn’t keep the pawn. Black gets a normal game with open lines.',
-    { '4.Nf3': 'White declines.', '5.cxb5': 'Takes the pawn…', '6.b6': '…and gives it back to avoid opening lines.', '8.e4': 'White builds a centre.' },
+    { '3...b5': 'The Benko: offer the b-pawn to open lines on the queenside.', '4...g6': 'Fianchetto: the bishop belongs on g7 whatever White does.', '5...a6': 'Offer the second pawn, as in the main Benko.', '6...Qxb6': 'Take back with the queen: on b6 it is active, eyeing b2 and the half-open b-file.', '7...d6': 'Support the c5-pawn and open the way for the c8-bishop.', '8...Bg7': 'Castle next, then use the b-file with ...Rb8 and ...Nbd7.', '4.Nf3': 'White declines.', '5.cxb5': 'Takes the pawn…', '6.b6': '…and gives it back to avoid opening lines.', '8.e4': 'White builds a centre.' },
     ['Build the centre and keep Black busy.'], ['Fianchetto and play on the queenside.']),
   C('nimzo-indian', 'nimzo-samisch', 'Facing the Sämisch (4.a3)', 'd4 Nf6 c4 e6 Nc3 Bb4 a3 Bxc3+ bxc3 c5 e3 Nc6 Bd3 O-O Ne2 b6 e4 Ne8',
     'White gives the bishop pair for doubled pawns and a big centre. Target the weak c4-pawn.',
@@ -201,7 +201,7 @@ export const CHAPTERS5: ChapterEntry[] = [
     'Don’t copy forever: when White checks or pins, think first. ...a6 can stop Bb5 and Nb5 tricks.'),
   C('qgd', 'qgd-exchange-black', 'Facing the Exchange Variation', 'd4 d5 c4 e6 Nc3 Nf6 cxd5 exd5 Bg5 c6 e3 Be7 Bd3 Nbd7 Qc2 O-O Nge2 Re8',
     'White trades on d5 to fix your structure. Black gets an easy development and chances on the kingside.',
-    { '4.cxd5': 'The exchange: Black’s c8-bishop is freed, but the structure is fixed.', '5.Bg5': 'Pin the f6-knight.', '8.Qc2': 'Prepares castling long or a quiet O-O.', '9.Nge2': 'Flexible: the knight can go to g3 or f4, and f3 and e4 become possible.' },
+    { '4...exd5': 'Take back with the pawn: your c8-bishop gets an open diagonal and d5 stays solid.', '5...c6': 'Support d5 and free the c7-square for your queen.', '6...Be7': 'Break the pin calmly and get ready to castle.', '7...Nbd7': 'The knight will go to f8 and g6 – the standard regrouping in this structure.', '8...O-O': 'King safe first.', '9...Re8': 'Free f8 for the knight (...Nf8–g6) and support a later ...Ne4.', '4.cxd5': 'The exchange: Black’s c8-bishop is freed, but the structure is fixed.', '5.Bg5': 'Pin the f6-knight.', '8.Qc2': 'Prepares castling long or a quiet O-O.', '9.Nge2': 'Flexible: the knight can go to g3 or f4, and f3 and e4 become possible.' },
     ['The minority attack (b4–b5) or a central push with f3 and e4.'], ['Kingside play with ...Nf8–g6, ...Ne4 and ...Bd6.']),
   C('qga-defence', 'qga-e4-b', 'Facing the Central 3.e4 e5', 'd4 d5 c4 dxc4 e4 e5 Nf3 exd4 Bxc4 Bb4+ Nbd2 Nc6 O-O',
     'White takes the whole centre with 3.e4. Hit back at once with ...e5.',
@@ -234,7 +234,7 @@ export function chapterFor(e: ChapterEntry): LessonChapter {
       const k = Object.keys(e.notes).find((l) => plyOfLabel(l) === i);
       return k ? { san, text: e.notes[k] } : { san };
     }),
-    plans: { white: e.w, black: e.b },
+    plans: { white: splitPlans(e.w), black: splitPlans(e.b) },
     watchOut: e.watch,
     sources: [],
   };
