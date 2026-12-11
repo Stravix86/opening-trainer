@@ -1,3 +1,4 @@
+import { Chess, type Square } from 'chess.js';
 import { playSound } from '../lib/sound';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DrawShape } from '@lichess-org/chessground/draw';
@@ -285,7 +286,10 @@ function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; 
   const inPre = ply < skip;
   const nextIsUser = ply < N && !inPre && sideAtPly(ply) === user;
   const justPlayed = ply > 0 ? steps[ply - 1] : null;
-  const pauseAfterUserMove = !practicing && ply > skip && !!justPlayed?.text && sideAtPly(ply - 1) === user;
+  // In guided mode your move's reason is shown before you play it, so there's no need to stop and read it again after.
+  const previewsReason = !practicing && !quizOn;
+  const upcoming = nextIsUser && atFrontier && previewsReason && !explore ? steps[ply] : null;
+  const pauseAfterUserMove = !practicing && !previewsReason && ply > skip && !!justPlayed?.text && sideAtPly(ply - 1) === user;
   const waitingContinue = started && atFrontier && ply < N && !nextIsUser && !inPre && pauseAfterUserMove && !explore;
 
   const advance = useCallback(() => {
@@ -487,7 +491,18 @@ function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; 
   } else if (!explore) {
     const showNotes = !practicing;
     if (!started && index === 0 && ply === 0) shapes = parseShapes(lesson.introShapes);
-    else if (showNotes && justPlayed && started && !inPre) shapes = parseShapes(justPlayed.shapes);
+    else if (showNotes && justPlayed && started && !inPre) {
+      // Arrows from the opponent's pieces show their idea (red); arrows from yours show your plan (green).
+      const pos = new Chess(fen);
+      shapes = parseShapes(justPlayed.shapes).map((x) => {
+        if (!x.dest) return x;
+        const pc = pos.get(x.orig as Square);
+        if (!pc) return x;
+        if (pc.color !== user && (x.brush === 'green' || x.brush === 'blue')) return { ...x, brush: 'red' };
+        if (pc.color === user && x.brush === 'blue') return { ...x, brush: 'green' };
+        return x;
+      });
+    }
     if (started && atFrontier && nextIsUser) {
       const sq = sanSquares(fen, sans[ply]);
       if (sq) {
@@ -648,6 +663,7 @@ function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; 
             <div className="explain-move">
               <span className={`dot side-${sideAtPly(ply - 1)}`} />
               {moveLabel(ply - 1, justPlayed.san)}
+              {sideAtPly(ply - 1) !== user && justPlayed.text && !practicing && <span className="explain-who">{sideName(sideAtPly(ply - 1))}’s idea</span>}
               {justPlayed.alt ? <span className="tag tag-warn">other reply</span> : justPlayed.games !== undefined && <span className="tag tag-muted">{src.db === 'masters' ? 'master games' : 'Lichess games'}</span>}
             </div>
             {justPlayed.text && (!practicing || justPlayed.alt) && <p>{justPlayed.text}</p>}
@@ -661,6 +677,16 @@ function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; 
         ) : (
           <div className="explain">
             <p>{inPre ? 'Setting up the starting position…' : lesson.intro}</p>
+          </div>
+        )}
+        {upcoming?.text && (
+          <div className="explain explain-yours">
+            <div className="explain-move">
+              <span className={`dot side-${user}`} />
+              {moveLabel(ply, upcoming.san)}
+              <span className="explain-who yours">Your move</span>
+            </div>
+            <p>{upcoming.text}</p>
           </div>
         )}
 
@@ -1084,26 +1110,18 @@ function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; 
                 </div>
               )}
               <div className="plan-cols">
-                <div>
-                  <h4>
-                    <span className="dot side-w" /> White’s plans
-                  </h4>
-                  <ul>
-                    {chapter.plans.white.map((p) => (
-                      <li key={p}>{p}</li>
-                    ))}
-                  </ul>
-                </div>
-                <div>
-                  <h4>
-                    <span className="dot side-b" /> Black’s plans
-                  </h4>
-                  <ul>
-                    {chapter.plans.black.map((p) => (
-                      <li key={p}>{p}</li>
-                    ))}
-                  </ul>
-                </div>
+                {([user, user === 'w' ? 'b' : 'w'] as Side[]).map((sd) => (
+                  <div key={sd}>
+                    <h4>
+                      <span className={`dot side-${sd}`} /> {sd === user ? `Your plans (${sideName(sd)})` : `What ${sideName(sd)} aims for`}
+                    </h4>
+                    <ul>
+                      {chapter.plans[sd === 'w' ? 'white' : 'black'].map((p) => (
+                        <li key={p}>{p}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
               </div>
               <p className="muted small">Plans describe common, well-documented approaches – not the only good moves.</p>
             </div>

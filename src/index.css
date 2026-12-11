@@ -6737,3 +6737,6 @@ main[data-area] .page-head h1::before {
 .tg-streak.on .icon { color: #f08a24; transform-origin: 50% 90%; animation: flame 1.6s ease-in-out infinite; }
 @keyframes flame { 0%, 100% { transform: scale(1) rotate(-2deg); } 50% { transform: scale(1.12, 1.06) rotate(2deg); } }
 @media (prefers-reduced-motion: reduce) { .tg-streak.on .icon { animation: none; } }
+.explain-who { margin-left: auto; font-size: 11.5px; font-weight: 650; padding: 1px 8px; border-radius: 99px; background: var(--bad-soft); color: var(--bad); font-family: var(--font); }
+.explain-who.yours { background: var(--accent-soft); color: var(--accent-text); }
+.explain-yours { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border); }
