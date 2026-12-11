@@ -204,10 +204,10 @@ export function OpeningPage({ id }: { id?: string }) {
               <Icon name="right" />
             </button>
             <span className="grow" />
-            <button className="icon-btn" onClick={() => setPly(0)} aria-label="First move">
+            <button className="icon-btn jump-btn jump-first" onClick={() => setPly(0)} aria-label="First move">
               <Icon name="first" />
             </button>
-            <button className="icon-btn" onClick={() => setPly(sans.length)} aria-label="Last move">
+            <button className="icon-btn jump-btn jump-last" onClick={() => setPly(sans.length)} aria-label="Last move">
               <Icon name="last" />
             </button>
           </div>
@@ -217,7 +217,7 @@ export function OpeningPage({ id }: { id?: string }) {
                 <strong>{sel.name}</strong>
                 <span className="muted small">ECO {sel.eco}</span>
               </div>
-              <MoveList sans={sans} ply={shown} onSelect={setPly} />
+              <MoveList className="hide-phone" sans={sans} ply={shown} onSelect={setPly} />
               <p className="small">{sel.summary}</p>
               <div className="btn-row">
                 {sel.chapter ? (

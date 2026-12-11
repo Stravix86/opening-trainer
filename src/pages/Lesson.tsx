@@ -954,10 +954,10 @@ function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; 
               <Icon name="right" />
             </button>
             <span className="grow" />
-            <button className="icon-btn" onClick={() => goto(0)} aria-label="Go to start" disabled={!!explore || ply === 0}>
+            <button className="icon-btn jump-btn jump-first" onClick={() => goto(0)} aria-label="Go to start" disabled={!!explore || ply === 0}>
               <Icon name="first" />
             </button>
-            <button className="icon-btn" onClick={() => goto(reached)} aria-label="Go to latest move" disabled={!!explore}>
+            <button className="icon-btn jump-btn jump-last" onClick={() => goto(reached)} aria-label="Go to latest move" disabled={!!explore}>
               <Icon name="last" />
             </button>
             <button className="icon-btn" onClick={editInRepertoire} aria-label="Edit in my repertoire" title="Edit this line in my repertoire">
@@ -1072,9 +1072,12 @@ function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; 
             </div>
           )}
 
-          <div className="card tight">
+          <div className={`card tight ${practicing ? 'hide-phone' : ''}`}>
             <div className="panel-head">
-              <h3>Moves</h3>
+              <h3>
+                <span className="hide-phone">Moves</span>
+                <span className="phone-only">This line</span>
+              </h3>
               <div className="row-gap">
                 {!practicing && (
                   <label
@@ -1093,6 +1096,7 @@ function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; 
               </div>
             </div>
             <MoveList
+              className="hide-phone"
               sans={sans}
               ply={explore ? -1 : ply}
               onSelect={goto}

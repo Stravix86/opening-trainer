@@ -316,10 +316,10 @@ function TrapPlayer({ trap }: { trap: Trap }) {
               <Icon name="right" />
             </button>
             <span className="grow" />
-            <button className="icon-btn" onClick={() => mode === 'watch' && setPly(0)} disabled={interactive} aria-label="Start">
+            <button className="icon-btn jump-btn jump-first" onClick={() => mode === 'watch' && setPly(0)} disabled={interactive} aria-label="Start">
               <Icon name="first" />
             </button>
-            <button className="icon-btn" onClick={() => mode === 'watch' && setPly(N)} disabled={interactive} aria-label="End">
+            <button className="icon-btn jump-btn jump-last" onClick={() => mode === 'watch' && setPly(N)} disabled={interactive} aria-label="End">
               <Icon name="last" />
             </button>
             <button className="icon-btn" onClick={() => setOrientation((o) => (o === 'w' ? 'b' : 'w'))} aria-label="Flip board">
@@ -508,8 +508,14 @@ function TrapPlayer({ trap }: { trap: Trap }) {
             <Section id="trap-avoid" title="How to avoid it" icon="alert" summary="If you’re on the other side">
               <p className="small no-margin">{trap.avoid}</p>
             </Section>
-            <Section id="trap-moves" title="All moves" icon="list" summary={`${Math.ceil(N / 2)} moves`}>
+            <Section
+              id="trap-moves"
+              title={<><span className="hide-phone">All moves</span><span className="phone-only">Source</span></>}
+              icon="list"
+              summary={<span className="hide-phone">{Math.ceil(N / 2)} moves</span>}
+            >
               <MoveList
+                className="hide-phone"
                 sans={interactive && !done ? sans.slice(0, ply) : sans}
                 ply={ply}
                 onSelect={mode === 'watch' ? setPly : undefined}
