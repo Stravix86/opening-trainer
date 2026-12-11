@@ -50,3 +50,4 @@ export function TimerPill({ compact }: { compact?: boolean }) {
     </button>
   );
 }
+

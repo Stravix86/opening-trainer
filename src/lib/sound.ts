@@ -4,6 +4,7 @@
  * other for captures, with several takes of each so repeated moves don't sound mechanical. Feedback sounds
  * are kept deliberately plain: one soft tone, never a tune.
  */
+import { celebrate } from './celebrate';
 import { getSettings } from './settings';
 
 export type BoardSound = 'move' | 'capture' | 'castle' | 'check' | 'promote';
@@ -198,6 +199,8 @@ let lastBoard = -1;
 /** Play a sound, if the user has that kind of sound switched on. */
 export function playSound(s: Sound, opts: { force?: boolean } = {}) {
   const st = getSettings();
+  // The good moments get a burst of colour too – even with the sound off.
+  if (!opts.force && (s === 'solved' || s === 'complete')) celebrate(s === 'complete' ? 'big' : 'small');
   if (!opts.force) {
     if (!st.sound) return;
     if (BOARD.has(s) ? !st.boardSounds : !st.feedbackSounds) return;

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Button, Icon } from '../components/ui';
+import { AREA_PIECE, Button, Icon, PieceIcon } from '../components/ui';
 import { TimerPill, clockText } from '../components/TimerPill';
 import { achievements } from '../lib/achievements';
 import { useActivities } from '../lib/resume';
@@ -8,6 +8,7 @@ import {
   AREAS,
   AREA_LABEL,
   areaSeconds,
+  levelFor,
   daySecs,
   fmtDuration,
   lastDays,
@@ -73,6 +74,7 @@ export function TrainHub() {
   const goalPct = today / (log.goalMin * 60);
   const days = streak(log);
   const week = areaSeconds(log, 7);
+  const all = areaSeconds(log);
   const days7 = lastDays(7);
   const maxDay = Math.max(log.goalMin * 60 * 1.25, ...days7.map((d) => daySecs(log, d.key)) ) * 1.05;
   const ach = useMemo(() => achievements(getState(), log), [log, s]);
@@ -156,7 +158,7 @@ export function TrainHub() {
             </strong>
             <span className="muted small">{goalPct >= 1 ? 'Daily goal reached!' : 'Daily goal'}</span>
           </div>
-          <div className="tg-streak" title="Days in a row you trained">
+          <div className={`tg-streak ${days > 0 ? 'on' : ''}`} title="Days in a row you trained">
             <Icon name="flame" size={18} />
             <span>
               <strong>{days}</strong> <span className="muted small">day{days === 1 ? '' : 's'} in a row</span>
@@ -223,7 +225,7 @@ export function TrainHub() {
             <div key={c.area} className={`card area-card area-${c.area} ${c.hot ? 'hot' : ''}`}>
               <a className="area-main" href={c.href}>
                 <span className="area-icon">
-                  <Icon name={c.icon} size={20} />
+                  <PieceIcon piece={AREA_PIECE[c.area]} size={24} />
                 </span>
                 <span className="area-text">
                   <strong>{c.title}</strong>
@@ -233,10 +235,21 @@ export function TrainHub() {
                 <Icon name="right" size={16} className="area-arrow" />
               </a>
               <div className="area-foot">
-                <span className="muted xsmall">{week[c.area] >= 60 ? `${fmtDuration(week[c.area])} this week` : 'Not trained this week'}</span>
+                {(() => {
+                  const lv = levelFor(all[c.area]);
+                  return (
+                    <span className="area-level" title={lv.toNext ? `${lv.toNext} more minutes to level ${lv.level + 1}` : 'Top level'}>
+                      <b>Level {lv.level}</b>
+                      <span className="lvl-bar">
+                        <i style={{ transform: `scaleX(${Math.max(0.04, lv.pct)})` }} />
+                      </span>
+                    </span>
+                  );
+                })()}
+                <span className="muted xsmall grow">{week[c.area] >= 60 ? `${fmtDuration(week[c.area])} this week` : 'Not trained this week'}</span>
                 {c.more?.map((m) => (
                   <a key={m.href} className="link xsmall" href={m.href}>
-                    {m.label} →
+                    {m.label}
                   </a>
                 ))}
               </div>

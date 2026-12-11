@@ -1,3 +1,4 @@
+import { celebrate } from '../lib/celebrate';
 import { useState, type ReactNode } from 'react';
 import { Board } from '../components/Board';
 import { Button, Icon } from '../components/ui';
@@ -274,6 +275,16 @@ export function SettingsPage() {
             </button>
             <Switch label="Right, wrong and finish sounds" on={s.feedbackSounds} disabled={!s.sound} onChange={(v) => set({ feedbackSounds: v })} />
           </div>
+        </Row>
+        <Row title="Celebrations" text="A burst of colour for clean solves, finished lessons and achievements.">
+          <Switch
+            label="Celebrations"
+            on={s.celebrate}
+            onChange={(v) => {
+              set({ celebrate: v });
+              if (v) setTimeout(() => celebrate('small'), 50);
+            }}
+          />
         </Row>
       </section>
 

@@ -216,7 +216,7 @@ function NextStep({
         </LinkButton>
         {resume && (
           <a href={resume} className="ns-alt small">
-            Or continue your lesson: {lastOpening!.name} – {lastChapter!.title} →
+            Or continue your lesson: {lastOpening!.name} – {lastChapter!.title}
           </a>
         )}
       </div>

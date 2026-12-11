@@ -1,3 +1,4 @@
+import { AchievementWatcher } from './components/AchievementWatcher';
 import { CoursesPage } from './pages/Courses';
 import { useEffect, useRef, useState } from 'react';
 import { useRoute } from './lib/router';
@@ -93,6 +94,18 @@ function TabIcon({ name }: { name: string }) {
       <path className="ti-line" d={i.line} />
     </svg>
   );
+}
+
+/** Which part of the game a section belongs to – it sets the section's colour and piece. */
+function sectionArea(parts: string[]): Area | undefined {
+  const [a, b] = parts;
+  if (a === 'puzzles') return b === 'blind' ? 'calculation' : 'tactics';
+  if (['library', 'opening', 'lesson', 'repertoire', 'play', 'traps', 'discover', 'courses', 'explorer'].includes(a)) return 'openings';
+  if (a === 'train' && b === 'lines') return 'openings';
+  if (a === 'endgames') return 'endgames';
+  if (a === 'classics' || a === 'masters') return 'middlegame';
+  if (a === 'games' || a === 'analysis') return 'review';
+  return undefined;
 }
 
 /** Which part of the game a page trains, for the training-time log. */
@@ -372,7 +385,8 @@ export default function App() {
         <TimerPill />
       </header>
       <TimerWatcher />
-      <main key={top + (route.parts[1] ?? '')}>{page}</main>
+      <AchievementWatcher />
+      <main key={top + (route.parts[1] ?? '')} data-area={sectionArea(route.parts)}>{page}</main>
       <nav className="tabbar" aria-label="Main (mobile)">
         {MOBILE_TABS.map((n) => (
           <a key={n.path} href={`#/${n.path}`} className={activeNav === n.path ? 'active' : ''}>
