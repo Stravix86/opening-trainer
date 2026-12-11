@@ -21,8 +21,8 @@ author and title as shown there). Nothing is copied into this repo: a course car
 and, on request, fetches its PGN from Lichess in the learner's browser into a study or a repertoire.
 Studies whose authors disabled downloads are marked "read on Lichess".
 
-**Variations** (`src/data/lines4.ts`): 276 variations across the 58 openings (at least three each),
-with 233 lesson chapters. 148 of them were added to cover the lines most often met in online play –
+**Variations** (`src/data/lines4.ts`, `src/data/lines5.ts`): 276 variations across the 58 openings (at least
+three each), with 277 lesson chapters, so every variation has its own "Learn this line" chapter. 148 of them were added to cover the lines most often met in online play –
 anti-Sicilians, the Fantasy and Short Advance Caro-Kann, the Slow Slav, the Stafford and Petroff traps
 and so on – each with move-by-move notes in this site's own words. Which lines are common online was
 judged from the [Lichess opening pages](https://lichess.org/opening); every move is checked by
@@ -41,7 +41,7 @@ npm run build      # production build in dist/
 node scripts/validate.ts   # checks every library line and lesson move is legal
 node scripts/check-endgames.ts   # checks every endgame lesson move against the tablebase
 node scripts/check-popularity.ts # flags lesson/variation moves rarely played in master games
-node scripts/checkLines.ts       # checks the extra variations: legal moves, notes on real moves
+node scripts/checkLines.ts       # checks the extra variations: legal moves, notes on real moves, every variation has a chapter
 node scripts/checkTraps.ts       # checks every trap: legal, mates are mates, the mistake is the victim's move
 ```
 
@@ -154,3 +154,12 @@ typing it.
 Each repertoire line has a stage 0–5. A clean run moves it up a stage and schedules it 1, 3, 7, 16 or
 35 days out; any mistake (or revealing the answer) resets it to stage 0 and it's due again immediately.
 Stage 3+ counts as "Known well".
+
+The Train page plans each session instead of showing every untrained line at once: first lines you got
+wrong, then lines due for review, then a few new lines (3, 5 or 10, set in Options) from one opening at a
+time – the one you pick, or the one you're furthest into. Only when that opening runs out does the next one
+start. The Train badge and the home page count the same session.
+
+On an opening's page, variations are compact rows with quick filters (Good for beginners, Common online,
+Not learned yet); tapping one shows it on the board and opens it with Learn this line, Play vs bot and Add to
+repertoire.

@@ -377,6 +377,29 @@ export function isDue(p?: LineProgress): boolean {
   return !p || p.due <= Date.now();
 }
 
+/** Started lines whose review is due (lines never trained are not "due" – they are new). */
+export const isReviewDue = (p?: LineProgress) => !!p && p.due <= Date.now();
+
+export const NEW_PER_KEY = 'ot.train.newPer';
+export const NEW_PER_SIZES = [3, 5, 10] as const;
+export function newPerSession(): number {
+  const v = Number(localStorage.getItem(NEW_PER_KEY));
+  return NEW_PER_SIZES.includes(v as (typeof NEW_PER_SIZES)[number]) ? v : 5;
+}
+
+/** What today's training session holds: due reviews plus the few new lines a session adds. */
+export function readyCount(reps: Repertoire[], training: Record<string, LineProgress>): number {
+  let due = 0;
+  let fresh = 0;
+  for (const r of reps)
+    for (const l of allLines(r.root)) {
+      const p = training[trainKey(r.id, l)];
+      if (!p) fresh++;
+      else if (p.due <= Date.now()) due++;
+    }
+  return due + Math.min(fresh, newPerSession());
+}
+
 /* ---------- lessons ---------- */
 
 export function markChapter(openingId: string, chapterId: string, done: boolean) {

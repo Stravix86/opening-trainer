@@ -1,4 +1,5 @@
 import { LINES4, toChapter } from './lines4.ts';
+import { CHAPTERS5, chapterFor } from './lines5.ts';
 import type { Lesson, LessonStep } from './types';
 import { MORE_LESSONS } from './lessons2.ts';
 import { LESSONS_3, SICILIAN_CHAPTERS } from './lessons3.ts';
@@ -1024,7 +1025,7 @@ const BASE_LESSONS: Lesson[] = [
 ];
 
 export const LESSONS: Lesson[] = [...BASE_LESSONS, ...MORE_LESSONS, ...LESSONS_3].map((l) => {
-  const extra = [...(l.openingId === 'sicilian' ? SICILIAN_CHAPTERS : []), ...LINES4.filter((e) => e.o === l.openingId).map(toChapter)];
+  const extra = [...(l.openingId === 'sicilian' ? SICILIAN_CHAPTERS : []), ...LINES4.filter((e) => e.o === l.openingId).map(toChapter), ...CHAPTERS5.filter((e) => e.o === l.openingId).map(chapterFor)];
   return extra.length ? { ...l, chapters: [...l.chapters, ...extra] } : l;
 });
 

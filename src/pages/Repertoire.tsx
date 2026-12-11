@@ -21,7 +21,7 @@ import {
   mergeTree,
   promoteBranch,
   renameRepertoire,
-  isDue,
+  isReviewDue,
   mastery,
   MASTERY_LABEL,
   setComment,
@@ -47,7 +47,7 @@ function useRepStats(reps: Repertoire[]) {
       for (const l of ls) {
         const p = training[trainKey(r.id, l)];
         m[mastery(p)]++;
-        if (isDue(p)) due++;
+        if (isReviewDue(p)) due++;
       }
       out[r.id] = { lines: ls.length, moves: countMoves(r.root), due, m };
     }
@@ -200,9 +200,9 @@ function Overview({ reps, onNew }: { reps: Repertoire[]; onNew: (side: Side) => 
             <span className="muted small"> due for review</span>
           </div>
         </div>
-        {total.due > 0 && (
+        {(total.due > 0 || reps.some((r) => stats[r.id].m.new > 0)) && (
           <LinkButton variant="primary" icon="target" href="#/train">
-            Train due lines
+            {total.due > 0 ? 'Train due lines' : 'Start training'}
           </LinkButton>
         )}
       </div>
@@ -321,7 +321,13 @@ function RepTile({ rep, s }: { rep: Repertoire; s: RepStats }) {
         <div className="rt-progress">
           <span className="small">
             {s.lines} line{s.lines === 1 ? '' : 's'}
-            {s.due > 0 ? <strong className="rh-due"> · {s.due} to review</strong> : s.lines > 0 ? <span className="muted"> · all reviewed</span> : null}
+            {s.due > 0 ? (
+              <strong className="rh-due"> · {s.due} to review</strong>
+            ) : s.m.new > 0 ? (
+              <span className="muted"> · {s.m.new === s.lines ? 'not trained yet' : `${s.m.new} not trained yet`}</span>
+            ) : s.lines > 0 ? (
+              <span className="muted"> · all reviewed</span>
+            ) : null}
           </span>
           <MasteryBar m={s.m} />
         </div>
@@ -714,7 +720,7 @@ function Builder({ rep }: { rep: Repertoire }) {
   const subtreeSize = currentNode ? countMoves(currentNode) : 0;
   const empty = rep.root.children.length === 0;
 
-  const due = lines.filter((l) => isDue(training[trainKey(rep.id, l)])).length;
+  const due = lines.filter((l) => isReviewDue(training[trainKey(rep.id, l)])).length;
   const TABS: [typeof tab, string][] = [
     ['moves', 'Moves here'],
     ['lines', `All lines · ${lines.length}`],

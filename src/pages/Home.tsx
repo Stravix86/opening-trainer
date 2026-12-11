@@ -7,7 +7,7 @@ import { TOPICS } from '../data/endgames';
 import { Board } from '../components/Board';
 import { Icon, LinkButton, Section, SideBadge, Tag } from '../components/ui';
 import { fenAfter } from '../lib/chess';
-import { allLines, isDue, trainKey, useStore } from '../lib/store';
+import { readyCount, useStore } from '../lib/store';
 import { href } from '../lib/router';
 
 const STEPS = [
@@ -52,8 +52,7 @@ export function HomePage() {
   })();
   const startedLesson = !!lastLesson;
 
-  let due = 0;
-  for (const r of s.repertoires) for (const l of allLines(r.root)) if (isDue(s.training[trainKey(r.id, l)])) due++;
+  const due = readyCount(s.repertoires, s.training);
   const egStarted = Object.keys(s.endgames ?? {}).length > 0;
   const isNew = !startedLesson && !egStarted && s.repertoires.every((r) => r.example);
   const featured = ['italian', 'caro-kann', 'london'].map((id) => getOpening(id)!);
@@ -189,10 +188,10 @@ function NextStep({
         <div className="ns-text">
           <span className="kicker">Today</span>
           <strong>
-            {due} line{due > 1 ? 's' : ''} to review
+            {due} line{due > 1 ? 's' : ''} to practise
           </strong>
           <span className="muted small">
-            About {minutes} minute{minutes > 1 ? 's' : ''} for {batch === due ? 'all of them' : `the first ${batch}`}.
+            About {minutes} minute{minutes > 1 ? 's' : ''}{batch === due ? '' : ` for the first ${batch}`}.
           </span>
         </div>
         <LinkButton href="#/train" variant="primary" size="lg" icon="play">

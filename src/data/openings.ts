@@ -1,4 +1,5 @@
 import { LINES4, toVariation } from './lines4.ts';
+import { CHAPTERS5 } from './lines5.ts';
 import type { Opening } from './types.ts';
 import { EXTRA_VARIATIONS, MORE_OPENINGS } from './openings2.ts';
 import { OPENINGS_3, SICILIAN_MORE } from './openings3.ts';
@@ -511,8 +512,11 @@ const BASE_OPENINGS: Opening[] = [
 
 const EXTRAS: Record<string, Opening['variations']> = { ...EXTRA_VARIATIONS, sicilian: [...(EXTRA_VARIATIONS.sicilian ?? []), ...SICILIAN_MORE] };
 for (const e of LINES4) (EXTRAS[e.o] ??= []).push(toVariation(e));
-export const OPENINGS: Opening[] = [...BASE_OPENINGS, ...MORE_OPENINGS, ...OPENINGS_3].map((o) =>
-  EXTRAS[o.id] ? { ...o, variations: [...o.variations, ...EXTRAS[o.id]] } : o,
-);
+// Variations without a chapter of their own get the one written for them in lines5.ts.
+const CH5 = new Set(CHAPTERS5.map((e) => `${e.o}|${e.v}`));
+export const OPENINGS: Opening[] = [...BASE_OPENINGS, ...MORE_OPENINGS, ...OPENINGS_3].map((o) => {
+  const vars = [...o.variations, ...(EXTRAS[o.id] ?? [])];
+  return { ...o, variations: vars.map((v) => (!v.chapter && CH5.has(`${o.id}|${v.id}`) ? { ...v, chapter: `v-${v.id}` } : v)) };
+});
 
 export const getOpening = (id: string) => OPENINGS.find((o) => o.id === id);
