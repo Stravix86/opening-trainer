@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { BoardTop, EngineStrip, MoveStrip } from '../components/BoardTop';
 import { Chess } from 'chess.js';
 import type { DrawShape } from '@lichess-org/chessground/draw';
 import type { Key } from '@lichess-org/chessground/types';
@@ -344,6 +345,10 @@ export function AnalysisPage({ explorerFirst = false }: { explorerFirst?: boolea
 
       <div className="board-layout">
         <div className="board-col">
+          <BoardTop>
+            <MoveStrip sans={sans} ply={sans.length} startPly={plyIndex(cur) - sans.length} onSelect={(p) => setCur(path[p - 1])} label="Play a move for either side" />
+            <EngineStrip fen={cur.fen} enabled={tab === 'engine'} plyOffset={plyIndex(cur)} onPlay={play} />
+          </BoardTop>
           <Board fen={cur.fen} orientation={orientation} movable="both" onMove={onMove} lastMove={cur.from ? [cur.from, cur.to!] : undefined} shapes={shapes} />
           <div className="board-controls">
             <button className="icon-btn" onClick={() => setCur(root.current)} aria-label="Go to start" disabled={!cur.parent}>
@@ -405,7 +410,9 @@ export function AnalysisPage({ explorerFirst = false }: { explorerFirst?: boolea
             />
             {tab === 'engine' ? (
               <>
-                <EnginePanel fen={cur.fen} enabled plyOffset={plyIndex(cur)} onPlay={play} />
+                <div className="hide-phone">
+                  <EnginePanel fen={cur.fen} enabled plyOffset={plyIndex(cur)} onPlay={play} />
+                </div>
                 <label className="an-arrow-toggle small">
                   <input type="checkbox" checked={arrow} onChange={(e) => setArrow(e.target.checked)} /> Show the best moves as arrows
                 </label>

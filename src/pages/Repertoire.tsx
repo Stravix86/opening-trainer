@@ -1,4 +1,5 @@
 import { PgnImportDialog } from './Studies';
+import { BoardTop, MoveStrip } from '../components/BoardTop';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { guessStudyName, isStandardStart, parsePgn, type PgnChapter } from '../lib/pgn';
 import { Board } from '../components/Board';
@@ -793,6 +794,9 @@ function Builder({ rep }: { rep: Repertoire }) {
 
       <div className="board-layout">
         <div className="board-col">
+          <BoardTop>
+            <MoveStrip sans={path} ply={ply} onSelect={go} classFor={(i) => (i >= stored ? 'draft' : undefined)} label="Make a move on the board" />
+          </BoardTop>
           <Board fen={fen} orientation={orientation} movable="both" onMove={onMove} lastMove={lastMoveSquares(shown)} />
           <div className="board-controls">
             <button className="icon-btn step-btn" onClick={() => go(ply - 1)} aria-label="Previous move">

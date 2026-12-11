@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { BoardTop, EngineStrip, MoveStrip } from '../components/BoardTop';
 import { Chess } from 'chess.js';
 import { Board, parseShapes } from '../components/Board';
 import { useArrowKeys } from '../components/MoveList';
@@ -553,6 +554,18 @@ function StudyViewer({ study, chIdx }: { study: Study; chIdx: number }) {
       <SessionBar title={study.name} detail={ch.name} endHref="#/studies" endLabel="Close study" />
       <div className="board-layout">
         <div className="board-col">
+          <BoardTop>
+            <MoveStrip sans={sans} ply={sans.length} startPly={startPly} onSelect={(p) => go(path.slice(0, p))} />
+            <EngineStrip
+              fen={fen}
+              enabled={engine}
+              plyOffset={startPly + sans.length}
+              onPlay={(san) => {
+                const m = new Chess(fen).move(san);
+                onMove(m.from, m.to);
+              }}
+            />
+          </BoardTop>
           <Board fen={fen} orientation={orientation} movable="both" onMove={onMove} lastMove={lastMove} shapes={shapes} />
           <div className="board-controls">
             <button className="icon-btn step-btn" onClick={prev} aria-label="Previous move">
@@ -637,7 +650,7 @@ function StudyViewer({ study, chIdx }: { study: Study; chIdx: number }) {
           </div>
 
           {engine && (
-            <div className="card tight">
+            <div className="card tight hide-phone">
               <EnginePanel fen={fen} enabled plyOffset={startPly + sans.length} onPlay={(san) => {
                 const [from, to] = (() => {
                   const m = new Chess(fen).move(san);

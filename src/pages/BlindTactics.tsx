@@ -1,4 +1,5 @@
 import { SessionBar } from '../components/SessionBar';
+import { useFocusMode } from '../lib/focus';
 import { noteActivity, readResume, writeResume } from '../lib/resume';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess, type Square } from 'chess.js';
@@ -106,7 +107,12 @@ export function BlindTacticsPage() {
       title="Blind tactics"
       detail={stats.tried ? `${stats.solved} of ${stats.tried} solved${stats.streak > 0 ? ` · streak ${stats.streak}` : ''}` : 'Picture the moves, then find the tactic'}
       endHref="#/puzzles"
-    />
+    >
+      <details className="blind-opts">
+        <summary className="chip">
+          <Icon name="sliders" size={13} /> {LEVELS.find((l) => l.id === level)?.label} · {depth}
+        </summary>
+        <div className="blind-opts-pop card">
     <div className="blind-head">
       <label className="blind-level">
         <span className="muted small">Level</span>
@@ -148,6 +154,9 @@ export function BlindTacticsPage() {
         ))}
       </div>
     </div>
+        </div>
+      </details>
+    </SessionBar>
     </>
   );
 
@@ -170,6 +179,7 @@ export function BlindTacticsPage() {
 }
 
 function BlindPlayer({ puzzle, depth, header, onDone, onNext }: { puzzle: Puzzle; depth: Depth; header: React.ReactNode; onDone: (ok: boolean) => void; onNext: () => void }) {
+  useFocusMode(true);
   const line = useMemo(() => puzzleLine(puzzle), [puzzle]);
   const N = line.sans.length;
   const solver: Side = turnOf(line.fens[1]);
@@ -324,6 +334,22 @@ function BlindPlayer({ puzzle, depth, header, onDone, onNext }: { puzzle: Puzzle
       {header}
       <div className="board-layout">
         <div className="board-col">
+          {!done && (
+            <div className="blind-top">
+              <span className="blind-top-say">
+                Picture these, then find <strong>{sideName(solver)}’s</strong> best move{peek ? ' (peeking)' : ''}:
+              </span>
+              <div className="blind-moves mono">
+                {tokens.map((t) => (
+                  <span key={t.i} className={`bm ${t.kind}`}>
+                    {t.prefix && <span className="bm-no">{t.prefix}</span>}
+                    {t.san}
+                  </span>
+                ))}
+                {known < N && <span className="bm ask">{known % 2 === 1 ? '?' : '…'}</span>}
+              </div>
+            </div>
+          )}
           <Board
             fen={boardFen}
             orientation={solver}
@@ -334,7 +360,7 @@ function BlindPlayer({ puzzle, depth, header, onDone, onNext }: { puzzle: Puzzle
             evalBar={false}
             className={!done && !peek ? 'blind-board' : ''}
           />
-          <div className="board-controls">
+          <div className={`board-controls ${done ? '' : 'hide-phone'}`}>
             <button className="icon-btn step-btn" onClick={() => setView((v) => Math.max(0, v - 1))} disabled={!done} aria-label="Previous move">
               <Icon name="left" />
             </button>
@@ -351,13 +377,13 @@ function BlindPlayer({ puzzle, depth, header, onDone, onNext }: { puzzle: Puzzle
         <div className="side-col">
           <div className={`card pz-bubble ${done ? (done.ok ? 'ok' : 'miss') : ''}`}>
             {!done && (
-              <p className="pz-say">
+              <p className="pz-say hide-phone">
                 <span>
                   Play these moves in your head, then <strong>find the best move for {sideName(solver)}</strong>.
                 </span>
               </p>
             )}
-            <div className="blind-moves mono" aria-live="polite">
+            <div className={`blind-moves mono ${done ? '' : 'hide-phone'}`} aria-live="polite">
               {tokens.map((t) => (
                 <span key={t.i} className={`bm ${t.kind} ${done && t.i === view - 1 ? 'at' : ''}`} onClick={() => done && setView(t.i + 1)}>
                   {t.prefix && <span className="bm-no">{t.prefix}</span>}

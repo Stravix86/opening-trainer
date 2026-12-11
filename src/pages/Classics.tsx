@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { BoardTop, MoveStrip } from '../components/BoardTop';
 import type { Key } from '@lichess-org/chessground/types';
 import { Board } from '../components/Board';
 import { MoveList, useArrowKeys } from '../components/MoveList';
@@ -271,6 +272,14 @@ export function ClassicPlayer({ game, nav }: { game: Classic; nav?: PlayerNav })
       </SessionBar>
       <div className="board-layout">
         <div className="board-col">
+          <BoardTop>
+            <MoveStrip
+              sans={mode === 'guess' && !done ? sans.slice(0, ply) : sans}
+              ply={ply}
+              onSelect={mode === 'replay' ? goTo : undefined}
+              classFor={(i) => (brilliant.has(i) ? 'brill' : notes.has(i) ? 'noted' : undefined)}
+            />
+          </BoardTop>
           <PlayerBar game={game} side={orientation === 'w' ? 'b' : 'w'} toMove={(!done || exploring) && sideAtPly(cur.length) === (orientation === 'w' ? 'b' : 'w')} />
           <Board
             fen={fen}
