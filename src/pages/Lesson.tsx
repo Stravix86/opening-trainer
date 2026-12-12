@@ -9,7 +9,7 @@ import type { Lesson, LessonChapter, LessonStep, Opening } from '../data/types';
 import { Board, parseShapes } from '../components/Board';
 import { MoveList, useArrowKeys } from '../components/MoveList';
 import { DbPicker, ExplorerPanel } from '../components/ExplorerPanel';
-import { BoardTitle, BoardTop, EngineStrip, MoveStrip } from '../components/BoardTop';
+import { BoardTop, ChapterStrip, EngineStrip, MoveStrip } from '../components/BoardTop';
 import { EnginePanel } from '../components/EnginePanel';
 import { AddToRepertoireDialog } from '../components/AddToRepertoire';
 import { Button, EmptyState, Icon, LinkButton, Section, SideBadge } from '../components/ui';
@@ -935,7 +935,11 @@ function ChapterPlayer({ opening, lesson, chapter, index }: { opening: Opening; 
         <div className="board-col">
           {!started && (
             <BoardTop>
-              <BoardTitle kicker={`Chapter ${index + 1} of ${lesson.chapters.length}`}>{chapter.title}</BoardTitle>
+              <ChapterStrip
+                items={lesson.chapters.map((c) => ({ id: c.id, label: c.title, done: completed.includes(c.id) }))}
+                current={chapter.id}
+                onPick={(id) => navigate(href(`/lesson/${opening.id}`, { chapter: id }).slice(1))}
+              />
             </BoardTop>
           )}
           {started && (

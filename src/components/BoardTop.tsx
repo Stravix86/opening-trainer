@@ -23,6 +23,47 @@ export function BoardTitle({ kicker, children, extra }: { kicker?: string; child
   );
 }
 
+/**
+ * Phones: a swipeable row of chapter chips above the board – the current one highlighted
+ * and kept in view – so you can see and switch chapters without scrolling down.
+ */
+export function ChapterStrip({
+  items,
+  current,
+  onPick,
+  label = 'Chapters',
+}: {
+  items: { id: string; label: string; done?: boolean }[];
+  current: string;
+  onPick: (id: string) => void;
+  label?: string;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = ref.current;
+    const el = box?.querySelector<HTMLElement>('.cs-chip.current');
+    if (!box || !el) return;
+    box.scrollLeft = Math.max(0, el.offsetLeft - box.offsetLeft - (box.clientWidth - el.offsetWidth) / 2);
+  }, [current]);
+  return (
+    <div className="chapter-strip" ref={ref} role="tablist" aria-label={label}>
+      {items.map((it, i) => (
+        <button
+          key={it.id}
+          type="button"
+          role="tab"
+          aria-selected={it.id === current}
+          className={`cs-chip ${it.id === current ? 'current' : ''} ${it.done ? 'done' : ''}`}
+          onClick={() => it.id !== current && onPick(it.id)}
+        >
+          <span className="cs-n">{it.done ? '✓' : i + 1}</span>
+          {it.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function MoveStrip({
   sans,
   ply,
