@@ -33,6 +33,8 @@ import {
   type Replies,
 } from '../lib/bot';
 import type { Trap } from '../data/traps';
+import { cachedGames, loadGames, type Game as PlayedGame, type Site } from '../lib/games';
+import { movesAt, moveIndex, SCOUT_GAMES } from '../lib/scout';
 
 /* ------------------------------------------------------------------ */
 /* Settings                                                            */
@@ -46,6 +48,8 @@ interface Setup {
   lineId: string;
   time: string; // '' = untimed, else "min+inc"
   coach: boolean;
+  /** Opponent Scout sparring: the bot plays this player's own opening moves. */
+  scout?: { site: Site; user: string };
 }
 const SETUP_KEY = 'ot.play.setup';
 const TIMES = ['', '3+2', '5+3', '10+0', '15+10', '30+0'];
@@ -95,7 +99,7 @@ export function PlayPage() {
   const route = useRoute();
   // An unfinished game comes back as you left it – unless you came here to start something specific.
   const [saved, setSaved] = useState(() => readResume<SavedGame>(GAME_KEY, 7 * 86400000));
-  const autoResume = useRef(!!saved && !route.query.get('o'));
+  const autoResume = useRef(!!saved && !route.query.get('o') && !route.query.get('scout'));
   const [setup, setSetup] = useState<Setup>(() => {
     if (autoResume.current && saved) return saved.setup;
     const s = readSetup();
@@ -109,6 +113,16 @@ export function PlayPage() {
     }
     const side = route.query.get('side');
     if (side === 'w' || side === 'b') s.side = side;
+    const sc = route.query.get('scout');
+    if (sc) {
+      const [site, ...u] = sc.split(':');
+      if ((site === 'lichess' || site === 'chesscom') && u.length) {
+        s.scout = { site, user: u.join(':') };
+        s.openingId = '';
+        s.lineId = '';
+        if (s.replies === 'line') s.replies = 'common';
+      }
+    } else if (o) s.scout = undefined;
     return s;
   });
   const [game, setGame] = useState(autoResume.current ? 1 : 0);
@@ -227,6 +241,18 @@ function SetupView({ setup, onChange, onStart }: { setup: Setup; onChange: (s: S
       </p>
 
       <div className="card play-card">
+        {setup.scout ? (
+          <div className="scout-spar">
+            <span className="icon-badge"><Icon name="eye" size={18} /></span>
+            <span className="grow">
+              <strong>Sparring with {setup.scout.user}’s openings</strong>
+              <span className="muted small block">The bot plays the moves they play, as often as they play them – then plays on at its level.</span>
+            </span>
+            <button className="icon-btn" aria-label="Stop sparring" onClick={() => set({ scout: undefined })}>
+              <Icon name="x" />
+            </button>
+          </div>
+        ) : (
         <label className="field">
           <span className="field-label">Opening to practise</span>
           <select
@@ -257,6 +283,7 @@ function SetupView({ setup, onChange, onStart }: { setup: Setup; onChange: (s: S
             </optgroup>
           </select>
         </label>
+        )}
 
         <div className="field">
           <span className="field-label">You play</span>
@@ -408,6 +435,12 @@ function Game({ setup, initial, onRematch, onSettings }: { setup: Setup; initial
   const book = useMemo(() => (setup.openingId ? getBook(setup.openingId) : null), [setup.openingId]);
   const { connected } = useExplorerSource();
   const src = useMemo(() => botSource(bot, connected), [bot, connected]);
+  const scoutGames = useScoutGames(setup.scout);
+  const personal = useMemo(() => {
+    if (!scoutGames) return undefined;
+    const idx = moveIndex(scoutGames, botSide);
+    return (s: string[]) => movesAt(idx, fenAfter(s));
+  }, [scoutGames, botSide]);
 
   const [sans, setSans] = useState<string[]>(initial?.sans ?? []);
   const [result, setResult] = useState<Result | null>(null);
@@ -510,7 +543,7 @@ function Game({ setup, initial, onRematch, onSettings }: { setup: Setup; initial
     (async () => {
       let choice: BotChoice;
       try {
-        choice = await chooseBotMove({ bot, botSide, sans, book, replies: setup.replies, lineId: setup.lineId, src, trapRolls: trapRolls.current });
+        choice = await chooseBotMove({ bot, botSide, sans, book, replies: setup.replies, lineId: setup.lineId, src, trapRolls: trapRolls.current, personal });
       } catch (e) {
         if (my === token.current) setBotError(e instanceof Error ? e.message : String(e));
         return;
@@ -635,6 +668,8 @@ function Game({ setup, initial, onRematch, onSettings }: { setup: Setup; initial
         return `${bot.name} played ${mv}, a move from the library lines.`;
       case 'opening':
         return `${bot.name} played ${mv} to reach the opening.`;
+      case 'scout':
+        return `${mv} – what ${setup.scout?.user} plays here ${(lastBot.share ?? 0) >= 0.5 ? 'most of the time' : 'sometimes'}.`;
       case 'punish':
         return `${bot.name} played ${mv} – the punishment.`;
       default:
@@ -651,8 +686,8 @@ function Game({ setup, initial, onRematch, onSettings }: { setup: Setup; initial
   return (
     <div className="page play-page">
       <SessionBar
-        title={`vs ${bot.name}`}
-        detail={`${book ? book.name : 'Free game'} · ${timeLabel(setup.time)}${over ? ' · finished' : ''}`}
+        title={setup.scout ? `vs ${setup.scout.user}’s openings` : `vs ${bot.name}`}
+        detail={`${setup.scout ? `${bot.name} plays their moves` : book ? book.name : 'Free game'} · ${timeLabel(setup.time)}${over ? ' · finished' : ''}`}
         endLabel={over ? 'Close game' : 'End game'}
         onEnd={() => {
           if (!over && sans.length > 1 && !confirm('End this game? It won’t count as a result. (You can also resign or come back to it later.)')) return;
@@ -690,7 +725,7 @@ function Game({ setup, initial, onRematch, onSettings }: { setup: Setup; initial
           <div className="card play-info">
             <div className="play-info-head">
               <div>
-                <div className="h4">{book ? book.name : 'Free game'}</div>
+                <div className="h4">{book ? book.name : setup.scout ? `${setup.scout.user}’s openings` : 'Free game'}</div>
                 <div className="muted xsmall">
                   {line && line.id !== 'main' ? `${line.name} · ` : ''}
                   {timeLabel(setup.time)} · vs {bot.name}
@@ -844,4 +879,18 @@ function Game({ setup, initial, onRematch, onSettings }: { setup: Setup; initial
       </div>
     </div>
   );
+}
+
+/** The scouted player's games (from the scout's cache, else fetched again). */
+function useScoutGames(scout?: { site: Site; user: string }): PlayedGame[] | null {
+  const [games, setGames] = useState<PlayedGame[] | null>(() => (scout ? cachedGames(scout.site, scout.user, SCOUT_GAMES) : null));
+  useEffect(() => {
+    if (!scout || games) return;
+    const ctrl = new AbortController();
+    loadGames(scout.site, scout.user, SCOUT_GAMES, undefined, ctrl.signal)
+      .then((g) => !ctrl.signal.aborted && setGames(g))
+      .catch(() => {});
+    return () => ctrl.abort();
+  }, [scout, games]);
+  return games;
 }

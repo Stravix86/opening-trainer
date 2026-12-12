@@ -218,11 +218,13 @@ export interface BotContext {
   src: ExplorerSource;
   /** Traps the bot has already decided about this game (so it rolls the dice once per trap). */
   trapRolls: Map<string, boolean>;
+  /** Opponent Scout sparring: the scouted player's own moves here, if they have played this position. */
+  personal?: (sans: string[]) => { san: string; n: number }[];
 }
 
 export interface BotChoice {
   san: string;
-  why: 'opening' | 'line' | 'book' | 'explorer' | 'trap' | 'punish' | 'engine';
+  why: 'opening' | 'line' | 'book' | 'explorer' | 'trap' | 'punish' | 'engine' | 'scout';
   /** Share of games for explorer moves. */
   share?: number;
   trap?: Trap;
@@ -264,6 +266,16 @@ export async function chooseBotMove(ctx: BotContext): Promise<BotChoice> {
   // 1. Reach the chosen opening: play its defining moves.
   if (book && startsWith(book.base, sans) && sans.length < book.base.length && ok(book.base[sans.length]))
     return { san: book.base[sans.length], why: 'opening' };
+
+  // 1b. Sparring with a scouted player: play what they play, as often as they play it.
+  if (ctx.personal) {
+    const opts = ctx.personal(sans).filter((m) => ok(m.san));
+    const total = opts.reduce((a, m) => a + m.n, 0);
+    if (opts.length && total >= 1) {
+      const m = pick(opts, (x) => x.n);
+      return { san: m.san, why: 'scout', share: m.n / total };
+    }
+  }
 
   // 2. A trap the user just fell into: the bot plays the punishment from the trap line.
   for (const t of traps(book)) {

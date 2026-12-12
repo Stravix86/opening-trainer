@@ -33,6 +33,7 @@ const MORE_LINKS = [
   { to: '#/analysis', icon: 'compass', label: 'Analysis board' },
   { to: '#/discover', icon: 'star', label: 'Openings by style' },
   { to: '#/games', icon: 'chart', label: 'Check my games' },
+  { to: '#/scout', icon: 'eye', label: 'Scout an opponent' },
 ];
 
 export function HomePage() {

@@ -16,6 +16,7 @@ import { addTime, type Area } from './lib/trainLog';
 import { AboutPage } from './pages/About';
 import { StudiesPage, StudyPage } from './pages/Studies';
 import { MastersPage, MyGamesPage } from './pages/Games';
+import { ScoutPage } from './pages/Scout';
 import { MistakesPage } from './pages/Mistakes';
 import { DiscoverPage } from './pages/Discover';
 import { QuizPage } from './pages/Quiz';
@@ -42,6 +43,7 @@ const MORE = [
   { path: 'play', label: 'Play a bot', icon: 'play', text: 'Practise openings against bots, with a coach' },
   { path: 'classics', label: 'Classic games', icon: 'king', text: 'Famous games with notes – replay them or guess the moves' },
   { path: 'courses', label: 'Free courses', icon: 'file', text: 'Free opening studies by titled players' },
+  { path: 'scout', label: 'Opponent scout', icon: 'eye', text: 'Prepare for your next opponent' },
   { path: 'games', label: 'My games', icon: 'chart', text: 'Find your weak openings' },
   { path: 'analysis', label: 'Analysis board', icon: 'compass', text: 'Engine, opening explorer, side lines' },
   { path: 'studies', label: 'Studies', icon: 'layers', text: 'Import PGN & Lichess studies' },
@@ -57,8 +59,8 @@ const MOBILE_TABS = [
   { path: 'train', label: 'Train', icon: 'train' },
 ];
 // The More sheet on phones: the most-used sections first, as a compact grid.
-const SHEET = ['repertoire', 'endgames', 'play', 'games', 'traps', 'classics', 'masters', 'discover', 'analysis', 'studies', 'courses', 'quiz'];
-const SHEET_LABEL: Record<string, string> = { play: 'Play a bot', games: 'My games', analysis: 'Analysis', classics: 'Classics', courses: 'Courses', quiz: 'Quiz' };
+const SHEET = ['repertoire', 'endgames', 'play', 'scout', 'games', 'traps', 'classics', 'masters', 'discover', 'analysis', 'studies', 'courses', 'quiz'];
+const SHEET_LABEL: Record<string, string> = { play: 'Play a bot', scout: 'Scout', games: 'My games', analysis: 'Analysis', classics: 'Classics', courses: 'Courses', quiz: 'Quiz' };
 
 /** Two-tone icons for the phone tab bar: a soft fill under a crisp outline. */
 const TAB_ICONS: Record<string, { fill: string; line: string }> = {
@@ -105,7 +107,7 @@ function sectionArea(parts: string[]): Area | undefined {
   if (a === 'train' && b === 'lines') return 'openings';
   if (a === 'endgames') return 'endgames';
   if (a === 'classics' || a === 'masters') return 'middlegame';
-  if (a === 'games' || a === 'analysis') return 'review';
+  if (a === 'games' || a === 'analysis' || a === 'scout') return 'review';
   return undefined;
 }
 
@@ -273,6 +275,7 @@ export default function App() {
       endgames: 'Endgames',
       puzzles: 'Puzzles',
       play: 'Play a bot',
+      scout: 'Opponent scout',
     };
     document.title = `${titles[top] ?? 'Opening Trainer'} · Opening Trainer`;
   }, [top]);
@@ -323,6 +326,9 @@ export default function App() {
       break;
     case 'games':
       page = route.parts[1] === 'mistakes' ? <MistakesPage /> : <MyGamesPage />;
+      break;
+    case 'scout':
+      page = <ScoutPage site={route.parts[1]} user={route.parts[2]} />;
       break;
     case 'masters':
       page = <MastersPage handle={route.parts[1]} />;
