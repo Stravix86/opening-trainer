@@ -7542,3 +7542,34 @@ main[data-area] .page-head h1::before {
 .sc-leak .sc-form { align-self: center; }
 .sc-steps { grid-template-columns: minmax(0, 1fr); }
 .sc-steps li { min-width: 0; }
+
+/* ---------------- Home: recent games ---------------- */
+.rg-card { display: grid; gap: 6px; padding: 14px 16px; min-width: 0; }
+.rg-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.rg-head .home-h2 { margin: 0; }
+.rg-filter { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
+.rg-filter::-webkit-scrollbar { display: none; }
+.rg-filter button { flex: none; border: 1px solid var(--border); background: var(--surface); color: var(--text-2); font: inherit; font-size: 12.5px; font-weight: 650; padding: 4px 10px; border-radius: 999px; cursor: pointer; }
+.rg-filter button.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+.rg-list { display: grid; }
+.rg-row { display: flex; align-items: center; gap: 10px; padding: 9px 8px; margin: 0 -8px; border-radius: 10px; color: var(--text); text-decoration: none; min-width: 0; }
+.rg-row:hover { background: var(--surface-2); text-decoration: none; }
+.rg-row + .rg-row { border-top: 1px solid var(--border); }
+.rg-row:hover + .rg-row, .rg-row:hover { border-top-color: transparent; }
+.rg-row .grow { min-width: 0; }
+.rg-row strong { font-size: 14px; font-weight: 650; }
+.rg-meta { flex: none; display: grid; justify-items: end; gap: 2px; }
+.rg-src { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); }
+.rg-src.src-lichess { background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); }
+.rg-src.src-chesscom { background: color-mix(in srgb, #81b64c 20%, transparent); color: color-mix(in srgb, #81b64c 65%, var(--text)); }
+.rg-src.src-bot { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+.rg-go { flex: none; color: var(--text-3, var(--text-2)); }
+.rg-skel { height: 48px; background: linear-gradient(90deg, var(--surface-2), var(--surface), var(--surface-2)); background-size: 200% 100%; animation: rg-shimmer 1.2s linear infinite; margin: 3px 0; border-radius: 10px; }
+@keyframes rg-shimmer { to { background-position: -200% 0; } }
+.rg-foot { padding-top: 2px; }
+.rg-empty { display: flex; align-items: center; gap: 12px; }
+.rg-empty-icon { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: var(--surface-2); color: var(--text-2); }
+@media (max-width: 720px) {
+  .rg-card { padding: 12px 14px; }
+  .rg-go { display: none; }
+}
