@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useFocusMode } from '../lib/focus';
 import { BoardTop, MoveStrip } from '../components/BoardTop';
 import { SessionBar } from '../components/SessionBar';
 import { clearResume, endActivity, noteActivity, readResume, writeResume } from '../lib/resume';
@@ -399,6 +400,8 @@ const KIND_LABEL: Record<CoachNote['kind'], string> = {
 };
 
 function Game({ setup, initial, onRematch, onSettings }: { setup: Setup; initial?: SavedGame | null; onRematch: () => void; onSettings: () => void }) {
+  // Phones: the game gets the whole screen (the bar above has End game).
+  useFocusMode(true);
   const bot = botById(setup.botId);
   const me = setup.side;
   const botSide: Side = me === 'w' ? 'b' : 'w';

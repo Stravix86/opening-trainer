@@ -7267,21 +7267,21 @@ main[data-area] .page-head h1::before {
   position: absolute;
   left: 0;
   right: 0;
-  height: 30px;
+  height: 18px;
   pointer-events: none;
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(1.5px);
+  backdrop-filter: blur(1.5px);
 }
 .topbar::after,
 .page.analysis .board-col::after {
   top: 100%;
-  background: linear-gradient(to bottom, var(--bg), color-mix(in srgb, var(--bg) 0%, transparent));
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 55%, transparent), transparent);
   -webkit-mask-image: linear-gradient(to bottom, #000, transparent);
   mask-image: linear-gradient(to bottom, #000, transparent);
 }
 .tabbar::before {
   bottom: 100%;
-  background: linear-gradient(to top, var(--bg), color-mix(in srgb, var(--bg) 0%, transparent));
+  background: linear-gradient(to top, color-mix(in srgb, var(--bg) 55%, transparent), transparent);
   -webkit-mask-image: linear-gradient(to top, #000, transparent);
   mask-image: linear-gradient(to top, #000, transparent);
 }
@@ -7311,10 +7311,10 @@ main[data-area] .page-head h1::before {
     animation-timeline: scroll(self);
   }
   @keyframes scroll-fade {
-    0% { --sf-t: 0px; --sf-b: 28px; }
-    6% { --sf-t: 28px; }
-    94% { --sf-b: 28px; }
-    100% { --sf-t: 28px; --sf-b: 0px; }
+    0% { --sf-t: 0px; --sf-b: 16px; }
+    6% { --sf-t: 16px; }
+    94% { --sf-b: 16px; }
+    100% { --sf-t: 16px; --sf-b: 0px; }
   }
 }
 @media (max-width: 720px) {
@@ -7329,4 +7329,21 @@ main[data-area] .page-head h1::before {
   .opening-cta > .btn { padding: 11px 8px; font-size: 14px; min-width: 0; }
   .opening-cta > .progress-line { grid-column: 1 / -1; }
   .opening-cta > .btn:only-of-type { grid-column: 1 / -1; }
+}
+
+/* ---------- Phones: the main thing first ---------- */
+@media (max-width: 720px) {
+  /* Lesson, before you start: the chapter intro and its Start button come before the settings. */
+  body:not(.focus) .lesson-page .side-col > .lesson-card.intro { order: -1; }
+  /* Bot game setup: Start stays in reach above the tab bar while you pick the options. */
+  .play-setup .play-start {
+    position: sticky;
+    bottom: calc(80px + env(safe-area-inset-bottom));
+    z-index: 5;
+    width: 100%;
+    justify-content: center;
+    box-shadow: 0 6px 18px -6px rgb(0 0 0 / 0.45), inset 0 1px 0 var(--hl-color);
+  }
+  /* Styles: the quiz link sits under the intro instead of after all the tiles. */
+  .quiz-link.phone-only { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; font-weight: 650; font-size: 14.5px; }
 }
