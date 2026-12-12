@@ -200,13 +200,14 @@ export function ExplorerPanel({
             </th>
           </tr>
         </thead>
-        {/* Keyed by position: a new position re-mounts the rows so they deal in one after another. */}
-        <tbody key={shownFen} className="ex-deal">
+        {/* Rows are reused by position in the list (not re-mounted), so when you move on each
+            result bar glides from the old percentages to the new ones, like on Lichess. */}
+        <tbody>
           {d.moves.filter((m, i) => i < maxRows || insights.get(m.san)?.tags.includes('gem')).map((m, i) => {
             const small = m.total < MIN_RELIABLE_GAMES;
             const ins = insights.get(m.san);
             return (
-              <Fragment key={m.uci}>
+              <Fragment key={i}>
               <tr
                 style={{ '--i': i } as React.CSSProperties}
                 className={`ex-main ${play ? 'clickable' : ''} ${small ? 'small-sample' : ''}`}
@@ -256,7 +257,7 @@ export function ExplorerPanel({
             );
           })}
         </tbody>
-        <tfoot key={`f${shownFen}`} className="ex-deal">
+        <tfoot>
           <tr>
             <td>All</td>
             <td className="num">

@@ -14,6 +14,7 @@ import { useEngine } from '../lib/engine';
 import { useExplorer, useExplorerSource } from '../lib/explorer';
 import { nameLine, positionName } from '../lib/libraryIndex';
 import { movesParam, parseMovesParam, replaceQuery, useRoute } from '../lib/router';
+import { useFocusMode } from '../lib/focus';
 
 /** One position in the analysis tree. children[0] is the main continuation; the rest are side lines. */
 interface Node {
@@ -136,6 +137,8 @@ export function AnalysisPage({ explorerFirst = false }: { explorerFirst?: boolea
   const bump = () => setVersion((v) => v + 1);
   const [orientation, setOrientation] = useState<Side>(route.query.get('side') === 'b' ? 'b' : 'w');
   const [tab, setTab] = useState<'explorer' | 'engine'>(explorerFirst ? 'explorer' : 'engine');
+  // Phones: the app bars hide and the board stays pinned at the top while the panels scroll under it.
+  useFocusMode(true);
   const [arrow, setArrow] = useState(true);
   const [loadOpen, setLoadOpen] = useState(false);
   const [loadText, setLoadText] = useState('');
@@ -362,6 +365,16 @@ export function AnalysisPage({ explorerFirst = false }: { explorerFirst?: boolea
 
       <div className="board-layout">
         <div className="board-col">
+          <div className="an-phone-head">
+            <button
+              className="icon-btn"
+              aria-label="Back"
+              onClick={() => (history.length > 1 ? history.back() : (location.hash = '#/'))}
+            >
+              <Icon name="left" />
+            </button>
+            <strong>{explorerFirst ? 'Opening explorer' : 'Analysis board'}</strong>
+          </div>
           <BoardTop>
             <MoveStrip
               sans={stripNodes.map((n) => n.san)}

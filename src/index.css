@@ -5682,35 +5682,15 @@ html { scrollbar-gutter: stable; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
-.ex-table { transition: opacity 0.15s ease; }
-.ex-table { transition: opacity 0.25s ease, filter 0.25s ease; }
-.ex-table.is-stale { opacity: 0.45; pointer-events: none; filter: blur(1.5px) saturate(0.6); }
-/* Explorer: when the position changes, the move rows "deal in" one after another – each rises a few
-   pixels out of a soft blur – and every result bar fills from the left like a gauge. */
-.ex-deal tr {
-  animation: ex-deal-in 0.38s cubic-bezier(0.2, 0.8, 0.25, 1) both;
-  animation-delay: calc(min(var(--i, 0), 10) * 32ms);
-}
-.ex-deal tr.ex-note { animation-delay: calc(min(var(--i, 0), 10) * 32ms + 40ms); }
-.ex-deal .resultbar > span {
-  transform-origin: left center;
-  animation: ex-gauge 0.55s cubic-bezier(0.3, 0.9, 0.3, 1) both;
-  animation-delay: calc(min(var(--i, 0), 10) * 32ms + 90ms);
-}
-.ex-deal .resultbar > span + span { animation-delay: calc(min(var(--i, 0), 10) * 32ms + 150ms); }
-.ex-deal .resultbar > span + span + span { animation-delay: calc(min(var(--i, 0), 10) * 32ms + 210ms); }
-tfoot.ex-deal tr { animation-delay: 0.3s; }
-@keyframes ex-deal-in {
-  from { opacity: 0; transform: translateY(7px); filter: blur(2px); }
-  to { opacity: 1; transform: none; filter: none; }
-}
-@keyframes ex-gauge {
-  from { transform: scaleX(0); opacity: 0.4; }
-  to { transform: scaleX(1); opacity: 1; }
-}
+/* Explorer (same behaviour as Lichess's explorer, our own CSS): while the next position loads,
+   the current table simply dims; when the new numbers arrive, the rows stay put and each
+   white/draw/black bar glides to its new size over about a second. */
+.ex-table tbody { transition: opacity 0.15s ease; }
+.ex-table.is-stale tbody { opacity: 0.4; }
+.ex-table.is-stale { pointer-events: none; }
+.ex-table .resultbar > span { flex: none; transition: width 1s ease; }
 @media (prefers-reduced-motion: reduce) {
-  .ex-deal tr, .ex-deal .resultbar > span { animation: none; }
-  .ex-table.is-stale { filter: none; }
+  .ex-table .resultbar > span { transition: none; }
 }
 .ex-loading { min-height: 220px; }
 @starting-style {
@@ -7205,3 +7185,31 @@ main[data-area] .page-head h1::before {
 .engine-strip > .muted { display: flex; align-items: center; gap: 6px; height: var(--row); padding: 0 8px; }
 .es-line { height: var(--row); flex: none; padding-top: 0; padding-bottom: 0; overflow: hidden; }
 .es-ghost { cursor: default; border-style: dashed; background: transparent; box-shadow: none; }
+
+/* ---------- Phones: analysis board stays put (like the big chess apps) ----------
+   The slim header, move strip, engine lines, board and move buttons are pinned at the
+   top; the Engine / Explorer panel and the tools scroll underneath them. */
+.an-phone-head { display: none; }
+@media (max-width: 720px) {
+  body.focus .page.analysis { padding-top: 0; }
+  .page.analysis > .page-head { display: none; }
+  .page.analysis .board-col {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    margin: 0 -10px;
+    padding: 0 10px 8px;
+    background: var(--bg);
+    box-shadow: 0 10px 14px -12px rgb(0 0 0 / 0.45);
+  }
+  .an-phone-head {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 42px;
+    margin-left: -8px;
+    font-size: 15px;
+  }
+  .an-phone-head .icon-btn svg { width: 22px; height: 22px; }
+  .page.analysis .side-col { padding-top: 10px; }
+}
