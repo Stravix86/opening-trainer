@@ -70,6 +70,8 @@ interface Played {
   bot: string;
   side: Side;
   result: 'win' | 'loss' | 'draw';
+  /** The moves, space-separated (games saved before this have none). */
+  m?: string;
 }
 const HIST_KEY = 'ot.play.history';
 function readHistory(): Played[] {
@@ -523,7 +525,7 @@ function Game({ setup, initial, onRematch, onSettings }: { setup: Setup; initial
     clearResume(GAME_KEY);
     endActivity('play');
     playSound(result.winner === me ? 'solved' : result.winner ? 'failed' : 'complete');
-    saveResult({ t: Date.now(), o: setup.openingId, bot: bot.id, side: me, result: result.winner === me ? 'win' : result.winner ? 'loss' : 'draw' });
+    saveResult({ t: Date.now(), o: setup.openingId, bot: bot.id, side: me, result: result.winner === me ? 'win' : result.winner ? 'loss' : 'draw', m: sans.join(' ') });
     if (book) markLinesSeen(book, sans);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [result]);

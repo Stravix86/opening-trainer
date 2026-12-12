@@ -10,6 +10,7 @@ import { fenAfter } from '../lib/chess';
 import { readyCount, useStore } from '../lib/store';
 import { useActivities } from '../lib/resume';
 import { href } from '../lib/router';
+import { RecentGames } from '../components/RecentGames';
 
 const STEPS = [
   { icon: 'book', title: 'Pick an opening', text: 'Browse the library. Each opening shows how hard it is and how often it’s played.' },
@@ -99,6 +100,8 @@ export function HomePage() {
       </section>
 
       <LichessWelcome />
+
+      <RecentGames />
 
       <section>
         <h2 className="home-h2">What would you like to do?</h2>
