@@ -21,7 +21,16 @@ export interface Game {
   at: number;
   opponent: string;
   opponentRating?: number;
+  /** The player's own rating in this game. */
+  rating?: number;
+  title?: string;
+  /** How the game ended. */
+  end?: GameEnd;
+  /** Length of the whole game in plies. */
+  plies?: number;
 }
+
+export type GameEnd = 'mate' | 'resign' | 'time' | 'abandon' | 'draw' | 'other';
 
 const MAX_PLIES = 30;
 
@@ -72,8 +81,13 @@ export async function fetchLichessGames(user: string, max: number, onProgress?: 
         const color: Side = wName.toLowerCase() === lower ? 'w' : 'b';
         const opp = color === 'w' ? g.players?.black : g.players?.white;
         const score = !g.winner ? 0.5 : (g.winner === 'white') === (color === 'w') ? 1 : 0;
-        const sans = cleanSans(String(g.moves ?? '').split(' ').filter(Boolean));
+        const all = String(g.moves ?? '').split(' ').filter(Boolean);
+        const sans = cleanSans(all);
         if (sans.length < 2) continue;
+        const me = color === 'w' ? g.players?.white : g.players?.black;
+        const st = String(g.status ?? '');
+        const end: GameEnd =
+          st === 'mate' ? 'mate' : st === 'resign' ? 'resign' : st === 'outoftime' ? 'time' : st === 'timeout' ? 'abandon' : st === 'draw' || st === 'stalemate' ? 'draw' : 'other';
         games.push({
           site: 'lichess',
           id: g.id,
@@ -86,6 +100,10 @@ export async function fetchLichessGames(user: string, max: number, onProgress?: 
           at: g.createdAt,
           opponent: opp?.user?.name ?? 'Anonymous',
           opponentRating: opp?.rating,
+          rating: me?.rating,
+          title: me?.user?.title,
+          end,
+          plies: all.length,
         });
         onProgress?.(games.length);
       } catch {
@@ -155,6 +173,10 @@ export async function fetchChesscomGames(user: string, max: number, onProgress?:
       const score = me?.result === 'win' ? 1 : draws.includes(me?.result) ? 0.5 : 0;
       const sans = cleanSans(pgnMoves(g.pgn));
       if (sans.length < 2) continue;
+      const how = score === 1 ? opp?.result : me?.result;
+      const end: GameEnd =
+        score === 0.5 ? 'draw' : how === 'checkmated' ? 'mate' : how === 'resigned' ? 'resign' : how === 'timeout' ? 'time' : how === 'abandoned' ? 'abandon' : 'other';
+      const lastNo = [...String(g.pgn).matchAll(/(\d+)\.\s/g)].pop();
       games.push({
         site: 'chesscom',
         id: g.uuid ?? g.url,
@@ -167,6 +189,9 @@ export async function fetchChesscomGames(user: string, max: number, onProgress?:
         at: (g.end_time ?? 0) * 1000,
         opponent: opp?.username ?? '?',
         opponentRating: opp?.rating,
+        rating: me?.rating,
+        end,
+        plies: lastNo ? Number(lastNo[1]) * 2 : undefined,
       });
     }
     onProgress?.(games.length);
@@ -176,12 +201,13 @@ export async function fetchChesscomGames(user: string, max: number, onProgress?:
 
 /* ---------------- caching (per session + localStorage, 6 h) ---------------- */
 
-const CACHE_KEY = 'ot.games.v1';
+const CACHE_KEY = 'ot.games.v2';
 const TTL = 6 * 3600 * 1000;
 type CacheEntry = { t: number; games: Game[] };
 
 function readCache(): Record<string, CacheEntry> {
   try {
+    localStorage.removeItem('ot.games.v1'); // the old format, without how games ended
     return JSON.parse(localStorage.getItem(CACHE_KEY) || '{}');
   } catch {
     return {};
@@ -226,7 +252,13 @@ export interface OpeningStat {
 }
 
 export function familyName(name: string): string {
-  return name.split(/[:,]/)[0].replace(/\s+#\d+$/, '').trim();
+  const base = name.split(/[:,]/)[0].replace(/\s+#\d+$/, '').trim();
+  if (name.includes(':')) return base;
+  // Chess.com names run on ("English Opening Four Knights Nimzowitsch Variation"): stop after the family word.
+  const words = base.split(' ');
+  const i = words.findIndex((w, k) => k > 0 && /^(Opening|Defen[cs]e|Game|Gambit|Attack|System)$/.test(w));
+  if (i < 0 || i === words.length - 1) return base;
+  return words.slice(0, i + 1 + (/^(Accepted|Declined|Refused)$/.test(words[i + 1]) ? 1 : 0)).join(' ');
 }
 
 export function openingStats(games: Game[], by: 'family' | 'full' = 'family'): OpeningStat[] {
