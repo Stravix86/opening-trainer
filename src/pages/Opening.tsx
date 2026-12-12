@@ -368,7 +368,7 @@ export function OpeningPage({ id }: { id?: string }) {
           </Section>
 
           {lesson && (
-            <Section id="op-chapters" title="Lesson chapters" icon="play" summary={`${done}/${total} done`} defaultOpen={total <= 6}>
+            <Section id="op-chapters" className="op-chapters" title="Lesson chapters" icon="play" summary={`${done}/${total} done`} defaultOpen={total <= 6}>
               <ol className="chapter-list">
                 {lesson.chapters.map((c) => {
                   const isDone = progress?.completed.includes(c.id);

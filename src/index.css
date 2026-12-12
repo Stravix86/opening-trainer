@@ -7347,3 +7347,38 @@ main[data-area] .page-head h1::before {
   /* Styles: the quiz link sits under the intro instead of after all the tiles. */
   .quiz-link.phone-only { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; font-weight: 650; font-size: 14.5px; }
 }
+
+/* ---------- Chapters on top: a swipeable chip row above the board (phones) ---------- */
+.chapter-strip {
+  display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; scroll-behavior: smooth;
+  padding: 1px 1px 3px; margin: 0 -2px;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 10px, #000 calc(100% - 18px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 10px, #000 calc(100% - 18px), transparent);
+}
+.chapter-strip::-webkit-scrollbar { display: none; }
+.cs-chip {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; max-width: 72vw;
+  padding: 5px 11px 5px 5px; border-radius: 999px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text-2); font: inherit; font-size: 13px; font-weight: 600;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+  box-shadow: inset 0 1px 0 var(--hl), 0 1px 2px var(--edge);
+  transition: transform 0.12s ease, background 0.15s, color 0.15s, border-color 0.15s;
+}
+.cs-chip:active { transform: scale(0.95); }
+.cs-n {
+  flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
+  background: var(--surface-3); color: var(--text-2); font-size: 11px; font-weight: 750;
+}
+.cs-chip.done .cs-n { background: var(--ok-soft); color: var(--ok); }
+.cs-chip.current {
+  color: var(--text); border-color: var(--accent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 22%, var(--surface)), color-mix(in srgb, var(--accent) 12%, var(--surface)));
+}
+.cs-chip.current .cs-n { background: var(--accent); color: #fff; }
+
+/* Opening pages: the lesson's chapters come first among the sections. */
+.opening-main > .op-chapters { order: -1; }
+/* Lesson: before you start, the chips above the board replace the chapter menu (it stays during the lesson). */
+@media (max-width: 720px) {
+  body:not(.focus) .lesson-page:not(.study-page) .chapter-select { display: none; }
+}

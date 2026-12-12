@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { BoardTop, EngineStrip, MoveStrip } from '../components/BoardTop';
+import { BoardTop, ChapterStrip, EngineStrip, MoveStrip } from '../components/BoardTop';
 import { Chess } from 'chess.js';
 import { Board, parseShapes } from '../components/Board';
 import { useArrowKeys } from '../components/MoveList';
@@ -555,6 +555,16 @@ function StudyViewer({ study, chIdx }: { study: Study; chIdx: number }) {
       <div className="board-layout">
         <div className="board-col">
           <BoardTop>
+            {study.chapters.length > 1 && (
+              <ChapterStrip
+                items={study.chapters.map((c) => ({ id: String(c.id), label: c.name }))}
+                current={String(ch.id)}
+                onPick={(id) => {
+                  const i = study.chapters.findIndex((c) => String(c.id) === id);
+                  replaceQuery({ chapter: i <= 0 ? undefined : String(i) });
+                }}
+              />
+            )}
             <MoveStrip sans={sans} ply={sans.length} startPly={startPly} onSelect={(p) => go(path.slice(0, p))} />
             <EngineStrip
               fen={fen}
@@ -614,7 +624,7 @@ function StudyViewer({ study, chIdx }: { study: Study; chIdx: number }) {
             </div>
             {study.chapters.length > 1 && (
               <select
-                className="select"
+                className="select hide-phone"
                 value={chIdx}
                 onChange={(e) => replaceQuery({ chapter: e.target.value === '0' ? undefined : e.target.value })}
                 aria-label="Chapter"
