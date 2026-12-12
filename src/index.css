@@ -7577,3 +7577,10 @@ main[data-area] .page-head h1::before {
 }
 .rg-row:has(.rg-ext) .rg-go { display: none; }
 .rg-main.sc-row { margin: 0; }
+
+/* Analysis board: the players of a loaded game, above and below the board */
+.an-player { min-height: 30px; padding: 3px 2px; }
+.an-player .player-bar-score.won { background: var(--ok-soft); color: var(--ok); }
+@media (max-width: 720px) {
+  .an-player { min-height: 26px; padding: 2px 4px; font-size: 13.5px; }
+}

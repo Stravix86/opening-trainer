@@ -3,7 +3,7 @@ import { useLichessAuth } from '../lib/lichessAuth';
 import { cachedGames, familyName, loadGames, type Site } from '../lib/games';
 import { botById } from '../lib/bot';
 import { getOpening } from '../data/openings';
-import { href } from '../lib/router';
+import { analysisLink, gameLink } from '../lib/gameLink';
 import { Icon } from './ui';
 
 /** Your latest games in one list: Lichess, Chess.com and games against the bot here. */
@@ -64,14 +64,19 @@ function botRows(): Row[] {
   return h.slice(0, FETCH).map((p) => {
     const sans = p.m ? p.m.split(' ').filter(Boolean) : [];
     const op = p.o ? getOpening(p.o) : undefined;
+    const bot = botById(p.bot).name;
+    const youWin = p.result === 'win';
+    const res = p.result === 'draw' ? '1/2-1/2' : youWin === (p.side === 'w') ? '1-0' : '0-1';
     return {
       key: `bot:${p.t}`,
       source: 'bot' as const,
       at: p.t,
       score: p.result === 'win' ? 1 : p.result === 'loss' ? 0 : 0.5,
-      title: `vs ${botById(p.bot).name}`,
+      title: `vs ${bot}`,
       detail: [op?.name ?? 'Free play', sans.length ? `${Math.ceil(sans.length / 2)} moves` : ''].filter(Boolean).join(' · '),
-      url: sans.length ? href('/analysis', { moves: sans.join(','), side: p.side }) : '#/play',
+      url: sans.length
+        ? analysisLink(sans, p.side, { white: p.side === 'w' ? 'You' : bot, black: p.side === 'w' ? bot : 'You', res, op: op?.name })
+        : '#/play',
     };
   });
 }
@@ -101,7 +106,7 @@ export function RecentGames() {
           score: g.score,
           title: `vs ${g.opponent}${g.opponentRating ? ` (${g.opponentRating})` : ''}`,
           detail: [cap(g.speed), familyName(g.opening)].filter(Boolean).join(' · '),
-          url: href('/analysis', { moves: (g.moves ? g.moves.split(' ') : g.sans).join(','), side: g.color }),
+          url: gameLink(g, user),
           siteUrl: g.url,
         }));
       // Use the games "Check my games" already downloaded when it can; otherwise fetch just the last few.

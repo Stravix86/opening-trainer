@@ -14,6 +14,7 @@ import { useEngine } from '../lib/engine';
 import { useExplorer, useExplorerSource } from '../lib/explorer';
 import { nameLine, positionName } from '../lib/libraryIndex';
 import { movesParam, parseMovesParam, replaceQuery, useRoute } from '../lib/router';
+import { NO_GAME, readGameInfo, type GameInfo } from '../lib/gameLink';
 import { useFocusMode } from '../lib/focus';
 
 /** One position in the analysis tree. children[0] is the main continuation; the rest are side lines. */
@@ -131,6 +132,8 @@ export function AnalysisPage({ explorerFirst = false }: { explorerFirst?: boolea
     root.current = r.root;
     setCurState(r.cur);
     setBad(r.bad);
+    const sd = route.query.get('side');
+    if (sd === 'w' || sd === 'b') setOrientation(sd);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [qs]);
   const [, setVersion] = useState(0);
@@ -207,7 +210,7 @@ export function AnalysisPage({ explorerFirst = false }: { explorerFirst?: boolea
     root.current = makeRoot(START_FEN);
     bump();
     setCurState(root.current);
-    replaceQuery({ fen: undefined, moves: undefined, at: undefined });
+    replaceQuery({ fen: undefined, moves: undefined, at: undefined, ...NO_GAME });
     wrote.current = location.hash;
   };
 
@@ -225,7 +228,7 @@ export function AnalysisPage({ explorerFirst = false }: { explorerFirst?: boolea
     bump();
     // Land on the starting position of a loaded game, so it can be stepped through.
     setCurState(rt);
-    replaceQuery({ fen: sameBoard(r.fen, START_FEN) ? undefined : r.fen, moves: undefined, at: undefined });
+    replaceQuery({ fen: sameBoard(r.fen, START_FEN) ? undefined : r.fen, moves: undefined, at: undefined, ...NO_GAME });
     wrote.current = location.hash;
     toast(r.sans.length ? `Loaded ${r.sans.length} moves.` : 'Position loaded.');
   };
@@ -260,7 +263,9 @@ export function AnalysisPage({ explorerFirst = false }: { explorerFirst?: boolea
   const ex = useExplorer(cur.fen, src);
   const named = standardStart ? nameLine(sans) : null;
   const apiName = ex.status === 'ok' ? ex.data.opening?.name : undefined;
-  const name = positionName(named) || apiName || (sans.length ? (standardStart ? 'Unnamed position' : 'Custom position') : standardStart ? 'Starting position' : 'Set-up position');
+  // A game opened from your recent games: who played it, and the opening the site gave it.
+  const game = readGameInfo(route.query);
+  const name = positionName(named) || apiName || game?.op || (sans.length ? (standardStart ? 'Unnamed position' : 'Custom position') : standardStart ? 'Starting position' : 'Set-up position');
 
   /* ---------- the move tree, written out like a score sheet ---------- */
   const moveEl = (n: Node, showNo: boolean) => (
@@ -351,8 +356,8 @@ export function AnalysisPage({ explorerFirst = false }: { explorerFirst?: boolea
     <div className="page analysis">
       <div className="page-head compact">
         <div>
-          <h1>Analysis board</h1>
-          <p className="lead">Play any moves, try side lines, and see what the engine and real games say.</p>
+          <h1>{game ? `${game.white} vs ${game.black}` : 'Analysis board'}</h1>
+          <p className="lead">{game ? name : 'Play any moves, try side lines, and see what the engine and real games say.'}</p>
         </div>
       </div>
 
@@ -374,8 +379,8 @@ export function AnalysisPage({ explorerFirst = false }: { explorerFirst?: boolea
               <Icon name="left" />
             </button>
             <div className="an-head-text">
-              <span className="bt-kicker">{explorerFirst ? 'Opening explorer' : 'Analysis'}</span>
-              <strong className="bt-name">{name}</strong>
+              <span className="bt-kicker">{game ? name : explorerFirst ? 'Opening explorer' : 'Analysis'}</span>
+              <strong className="bt-name">{game ? `${game.white} vs ${game.black}` : name}</strong>
             </div>
             {named && (
               <a className="icon-btn" href={`#/opening/${named.opening.id}`} aria-label="Open in library" title="Open in library">
@@ -394,7 +399,9 @@ export function AnalysisPage({ explorerFirst = false }: { explorerFirst?: boolea
             />
             <EngineStrip fen={cur.fen} enabled={tab === 'engine'} plyOffset={plyIndex(cur)} onPlay={play} />
           </BoardTop>
+          {game && <GamePlayer game={game} side={orientation === 'w' ? 'b' : 'w'} toMove={cur.fen.split(' ')[1] !== orientation} />}
           <Board fen={cur.fen} orientation={orientation} movable="both" onMove={onMove} lastMove={cur.from ? [cur.from, cur.to!] : undefined} shapes={shapes} />
+          {game && <GamePlayer game={game} side={orientation} toMove={cur.fen.split(' ')[1] === orientation} />}
           <div className="board-controls">
             <button className="icon-btn jump-btn jump-first" onClick={() => setCur(root.current)} aria-label="Go to start" disabled={!cur.parent}>
               <Icon name="first" />
@@ -417,7 +424,7 @@ export function AnalysisPage({ explorerFirst = false }: { explorerFirst?: boolea
         </div>
 
         <div className="side-col">
-          <div className={`card tight an-card ${hasSideLines || cur.parent ? '' : 'hide-phone'}`}>
+          <div className={`card tight an-card ${hasSideLines ? '' : 'hide-phone'}`}>
             <div className="position-name">
               <div>
                 <div className="kicker">Position</div>
@@ -430,7 +437,8 @@ export function AnalysisPage({ explorerFirst = false }: { explorerFirst?: boolea
               </div>
             </div>
             <div className={`an-moves ${tree.length ? '' : 'empty'} ${hasSideLines ? '' : 'hide-phone'}`}>{tree.length ? tree : 'Play a move on the board, or pick one below.'}</div>
-            {cur.parent && (
+            {/* In a loaded game only side lines can be removed: the game itself stays as it is. */}
+            {cur.parent && (!game || !onMainLine(cur)) && (
               <div className="an-node-actions">
                 {!onMainLine(cur) && (
                   <button className="linkish small" onClick={promote}>
@@ -471,6 +479,22 @@ export function AnalysisPage({ explorerFirst = false }: { explorerFirst?: boolea
       </div>
 
       {adding && <AddToRepertoireDialog line={sans} side={orientation} suggestedName={named?.opening.name} onClose={() => setAdding(false)} />}
+    </div>
+  );
+}
+
+/** A player's name, rating and result, on their side of the board. */
+function GamePlayer({ game, side, toMove }: { game: GameInfo; side: Side; toMove: boolean }) {
+  const name = side === 'w' ? game.white : game.black;
+  const rating = side === 'w' ? game.wr : game.br;
+  const r = game.res;
+  const score = r === '1/2-1/2' ? '½' : r ? ((r === '1-0') === (side === 'w') ? '1' : '0') : '';
+  return (
+    <div className={`player-bar an-player ${toMove ? 'to-move' : ''}`}>
+      <span className={`pdot ${side}`} aria-label={side === 'w' ? 'White' : 'Black'} />
+      <span className="player-bar-name">{name}</span>
+      {rating && <span className="muted small">{rating}</span>}
+      {score && <span className={`player-bar-score mono ${score === '1' ? 'won' : ''}`}>{score}</span>}
     </div>
   );
 }
