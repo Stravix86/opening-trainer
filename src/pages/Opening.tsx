@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { BoardTop, MoveStrip } from '../components/BoardTop';
+import { BoardTitle, BoardTop, MoveStrip } from '../components/BoardTop';
 import { getOpening } from '../data/openings';
 import { getLesson } from '../data/lessons';
 import type { Variation } from '../data/types';
@@ -171,11 +171,17 @@ export function OpeningPage({ id }: { id?: string }) {
               icon="play"
               href={href(`/lesson/${opening.id}`, { chapter: done > 0 ? resumeChapter : undefined })}
             >
-              {done === 0 ? 'Start the lesson' : done === total ? 'Review the lesson' : 'Continue the lesson'}
+              <span>
+                {done === 0 ? 'Start' : done === total ? 'Review' : 'Continue'}
+                <span className="hide-phone-inline"> the</span> lesson
+              </span>
             </LinkButton>
           )}
           <LinkButton size="lg" icon="play" href={href('/play', { o: opening.id })}>
-            Play it against a bot
+            <span>
+              Play<span className="hide-phone-inline"> it against a</span>
+              <span className="phone-only"> vs</span> bot
+            </span>
           </LinkButton>
           {total > 0 && (
             <div className="progress-line">
@@ -193,6 +199,7 @@ export function OpeningPage({ id }: { id?: string }) {
       <div className="opening-layout">
         <div className="opening-board" style={{ scrollMarginTop: 72 }}>
           <BoardTop>
+            {sel && <BoardTitle extra={<span className="bt-kicker">ECO {sel.eco}</span>}>{sel.name}</BoardTitle>}
             <MoveStrip sans={sans} ply={shown} onSelect={setPly} />
           </BoardTop>
           <Board fen={fenAfter(shownSans)} orientation={opening.side} lastMove={lastMoveSquares(shownSans)} />
@@ -213,7 +220,7 @@ export function OpeningPage({ id }: { id?: string }) {
           </div>
           {sel && (
             <div className="card preview-card">
-              <div className="preview-title">
+              <div className="preview-title hide-phone">
                 <strong>{sel.name}</strong>
                 <span className="muted small">ECO {sel.eco}</span>
               </div>

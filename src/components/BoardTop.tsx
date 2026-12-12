@@ -12,6 +12,17 @@ export function BoardTop({ children }: { children: React.ReactNode }) {
   return <div className="board-top">{children}</div>;
 }
 
+/** Phones: one line above the board naming what you're looking at (the side panel has it on desktop). */
+export function BoardTitle({ kicker, children, extra }: { kicker?: string; children: React.ReactNode; extra?: React.ReactNode }) {
+  return (
+    <div className="bt-title">
+      {kicker && <span className="bt-kicker">{kicker}</span>}
+      <strong className="bt-name">{children}</strong>
+      {extra}
+    </div>
+  );
+}
+
 export function MoveStrip({
   sans,
   ply,

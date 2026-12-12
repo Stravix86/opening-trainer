@@ -373,7 +373,15 @@ export function AnalysisPage({ explorerFirst = false }: { explorerFirst?: boolea
             >
               <Icon name="left" />
             </button>
-            <strong>{explorerFirst ? 'Opening explorer' : 'Analysis board'}</strong>
+            <div className="an-head-text">
+              <span className="bt-kicker">{explorerFirst ? 'Opening explorer' : 'Analysis'}</span>
+              <strong className="bt-name">{name}</strong>
+            </div>
+            {named && (
+              <a className="icon-btn" href={`#/opening/${named.opening.id}`} aria-label="Open in library" title="Open in library">
+                <Icon name="book" />
+              </a>
+            )}
           </div>
           <BoardTop>
             <MoveStrip
@@ -409,7 +417,7 @@ export function AnalysisPage({ explorerFirst = false }: { explorerFirst?: boolea
         </div>
 
         <div className="side-col">
-          <div className="card tight an-card">
+          <div className={`card tight an-card ${hasSideLines || cur.parent ? '' : 'hide-phone'}`}>
             <div className="position-name">
               <div>
                 <div className="kicker">Position</div>
