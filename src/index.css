@@ -5682,13 +5682,19 @@ html { scrollbar-gutter: stable; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
-/* Explorer (same behaviour as Lichess's explorer, our own CSS): while the next position loads,
-   the current table simply dims; when the new numbers arrive, the rows stay put and each
-   white/draw/black bar glides to its new size over about a second. */
-.ex-table tbody { transition: opacity 0.15s ease; }
-.ex-table.is-stale tbody { opacity: 0.4; }
+/* Explorer: rows stay in place and each white/draw/black bar glides to its new size (as on
+   Lichess; our own CSS). Nothing fades: the old numbers stay fully visible until the new ones
+   arrive, and only if that takes a moment does a thin line slide along the top. */
 .ex-table.is-stale { pointer-events: none; }
-.ex-table .resultbar > span { flex: none; transition: width 1s ease; }
+.ex-table .resultbar > span { flex: none; transition: width 0.35s ease-out; }
+.ex-busy { position: relative; height: 0; }
+.ex-busy::after {
+  content: ''; position: absolute; left: 0; right: 0; top: -2px; height: 2px; border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent) 0 0 / 40% 100% no-repeat;
+  opacity: 0; animation: ex-busy-in 0.01s 0.25s forwards, ex-busy-slide 0.9s linear infinite;
+}
+@keyframes ex-busy-in { to { opacity: 1; } }
+@keyframes ex-busy-slide { from { background-position: -40% 0; } to { background-position: 140% 0; } }
 @media (prefers-reduced-motion: reduce) {
   .ex-table .resultbar > span { transition: none; }
 }
@@ -7213,3 +7219,30 @@ main[data-area] .page-head h1::before {
   .an-phone-head .icon-btn svg { width: 22px; height: 22px; }
   .page.analysis .side-col { padding-top: 10px; }
 }
+
+/* ---------- Result bars (white / draw / black): a bit of depth ----------
+   Each part is lit from above, the bar sits in a shallow groove, and thin
+   seams separate the three parts. Softer than the raised buttons elsewhere. */
+.resultbar {
+  border-color: color-mix(in srgb, var(--border-strong), #000 10%);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.18), 0 1px 0 var(--hl);
+  background: var(--surface-2);
+}
+.resultbar > span { position: relative; }
+.rb-w {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--white-res), #fff 60%), var(--white-res) 55%, color-mix(in srgb, var(--white-res), #000 9%));
+  color: #2a2a2a;
+  text-shadow: 0 1px 0 rgb(255 255 255 / 0.6);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.7), inset 0 -1px 0 rgb(0 0 0 / 0.06);
+}
+.rb-d {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--draw-res), #fff 22%), var(--draw-res) 55%, color-mix(in srgb, var(--draw-res), #000 14%));
+  text-shadow: 0 1px 1px rgb(0 0 0 / 0.3);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28), inset 1px 0 0 rgb(0 0 0 / 0.14), inset -1px 0 0 rgb(0 0 0 / 0.14);
+}
+.rb-b {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--black-res), #fff 20%), var(--black-res) 55%, color-mix(in srgb, var(--black-res), #000 30%));
+  text-shadow: 0 1px 1px rgb(0 0 0 / 0.5);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12);
+}
+.legend .lw, .legend .ld, .legend .lb { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 1px 1px rgb(0 0 0 / 0.2); }

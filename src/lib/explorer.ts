@@ -1,4 +1,5 @@
 import { useCallback, useRef, useEffect, useState, useSyncExternalStore } from 'react';
+import { Chess } from 'chess.js';
 import { positionKey } from './chess';
 import { dropLichessToken, lichessToken, useLichessAuth } from './lichessAuth';
 
@@ -141,35 +142,106 @@ export class ExplorerError extends Error {
   }
 }
 
-// Serialize requests so we never hammer the public API.
-let chain: Promise<unknown> = Promise.resolve();
+// One request at a time, so we never hammer the public API. What you're looking at goes first;
+// look-ahead requests (the next likely positions) wait behind it, and anything you've already
+// moved past is dropped before it's sent.
+type Task = { key: string; prio: number; wanted: () => boolean; run: () => Promise<void>; drop: () => void };
+const queue: Task[] = [];
+let busy = false;
+function pump() {
+  if (busy) return;
+  queue.sort((a, b) => b.prio - a.prio);
+  let t: Task | undefined;
+  while ((t = queue.shift())) {
+    if (t.wanted()) break;
+    t.drop();
+  }
+  if (!t) return;
+  busy = true;
+  t.run().finally(() => {
+    busy = false;
+    pump();
+  });
+}
 const inflight = new Map<string, Promise<ExplorerResult>>();
 const WEEK = 7 * 24 * 3600 * 1000;
+class Skipped extends Error {}
+// After Lichess says "too many requests", stop looking ahead for a while.
+let quietUntil = 0;
+
+function cacheKey(fen: string, src: ExplorerSource) {
+  // Masters entries keep the old cache key so earlier caches still work.
+  return src.db === 'masters' ? positionKey(fen) : `${sourceKey(src)}|${positionKey(fen)}`;
+}
+
+/** The saved result for a position, from memory or the browser's storage, without any request. */
+export function peekExplorer(fen: string, src: ExplorerSource): ExplorerResult | undefined {
+  const key = cacheKey(fen, src);
+  const hit = memCache.get(key);
+  if (hit) return hit;
+  const ls = loadLs()[key];
+  if (ls && Date.now() - ls.t < WEEK) {
+    memCache.set(key, ls.r);
+    return ls.r;
+  }
+  return undefined;
+}
 
 export function fetchMasters(fen: string): Promise<ExplorerResult> {
   return fetchExplorer(fen, MASTERS_SRC);
 }
 
-export function fetchExplorer(fen: string, src: ExplorerSource): Promise<ExplorerResult> {
-  // Masters entries keep the old cache key so earlier caches still work.
-  const key = src.db === 'masters' ? positionKey(fen) : `${sourceKey(src)}|${positionKey(fen)}`;
-  const hit = memCache.get(key);
+export function fetchExplorer(
+  fen: string,
+  src: ExplorerSource,
+  opts: { prio?: number; wanted?: () => boolean } = {},
+): Promise<ExplorerResult> {
+  const key = cacheKey(fen, src);
+  const hit = peekExplorer(fen, src);
   if (hit) return Promise.resolve(hit);
-  const ls = loadLs()[key];
-  if (ls && Date.now() - ls.t < WEEK) {
-    memCache.set(key, ls.r);
-    return Promise.resolve(ls.r);
-  }
   const existing = inflight.get(key);
-  if (existing) return existing;
-
-  const p = (chain = chain.then(
-    () => doFetch(fen, key, src),
-    () => doFetch(fen, key, src),
-  )) as Promise<ExplorerResult>;
+  if (existing) {
+    // Someone now needs it sooner: move the queued request up.
+    const q = queue.find((t) => t.key === key);
+    if (q) {
+      q.prio = Math.max(q.prio, opts.prio ?? 1);
+      const before = q.wanted;
+      const now = opts.wanted ?? (() => true);
+      q.wanted = () => before() || now();
+    }
+    return existing;
+  }
+  const p = new Promise<ExplorerResult>((resolve, reject) => {
+    queue.push({
+      key,
+      prio: opts.prio ?? 1,
+      wanted: opts.wanted ?? (() => true),
+      run: () => doFetch(fen, key, src).then(resolve, reject),
+      drop: () => reject(new Skipped()),
+    });
+  });
   inflight.set(key, p);
   p.finally(() => inflight.delete(key)).catch(() => {});
+  pump();
   return p;
+}
+
+/** Quietly fetch the positions after the most played moves, so clicking one shows instantly. */
+function lookAhead(fen: string, data: ExplorerResult, src: ExplorerSource, wanted: () => boolean) {
+  if (Date.now() < quietUntil) return;
+  for (const m of data.moves.slice(0, 3)) {
+    if (m.total < 20) break;
+    let next: string;
+    try {
+      const c = new Chess(fen);
+      c.move(m.san);
+      next = c.fen();
+    } catch {
+      continue;
+    }
+    if (peekExplorer(next, src)) continue;
+    fetchExplorer(next, src, { prio: 0, wanted: () => wanted() && Date.now() >= quietUntil }).catch(() => {});
+  }
 }
 
 async function doFetch(fen: string, key: string, src: ExplorerSource): Promise<ExplorerResult> {
@@ -198,6 +270,7 @@ async function doFetch(fen: string, key: string, src: ExplorerSource): Promise<E
     throw new ExplorerError('auth', 'Lichess needs you to connect your account again to use the online database.');
   }
   if (res.status === 429) {
+    quietUntil = Date.now() + 60_000;
     await new Promise((r) => setTimeout(r, 1500));
     throw new ExplorerError('rate-limited', 'The Lichess explorer is busy (rate limit). Wait a moment and retry.');
   }
@@ -245,29 +318,30 @@ export function useExplorer(fen: string | null, src: ExplorerSource, enabled = t
       return;
     }
     let alive = true;
-    const cached = memCache.get(src.db === 'masters' ? positionKey(fen) : `${sourceKey(src)}|${positionKey(fen)}`);
+    const wanted = () => alive;
+    const cached = peekExplorer(fen, src);
     if (cached) {
       last.current = { data: cached, fen };
       setState({ status: 'ok', data: cached });
-    } else setState({ status: 'loading', stale: last.current });
-    const t = setTimeout(
-      () => {
-        fetchExplorer(fen, src)
-          .then((data) => {
-            if (!alive) return;
-            last.current = { data, fen };
-            setState({ status: 'ok', data });
-          })
-          .catch((e) =>
-            alive &&
-            setState({ status: 'error', error: e instanceof ExplorerError ? e : new ExplorerError('server', String(e)) }),
-          );
-      },
-      cached ? 0 : 150,
-    );
+      lookAhead(fen, cached, src, wanted);
+      return () => {
+        alive = false;
+      };
+    }
+    setState({ status: 'loading', stale: last.current });
+    fetchExplorer(fen, src, { prio: 1, wanted })
+      .then((data) => {
+        if (!alive) return;
+        last.current = { data, fen };
+        setState({ status: 'ok', data });
+        lookAhead(fen, data, src, wanted);
+      })
+      .catch((e) => {
+        if (!alive || e instanceof Skipped) return;
+        setState({ status: 'error', error: e instanceof ExplorerError ? e : new ExplorerError('server', String(e)) });
+      });
     return () => {
       alive = false;
-      clearTimeout(t);
     };
   }, [fen, enabled, nonce, src]);
   const retry = useCallback(() => setNonce((n) => n + 1), []);
