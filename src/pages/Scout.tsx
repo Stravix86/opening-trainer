@@ -7,6 +7,7 @@ import { Button, Icon, LinkButton, Spinner } from '../components/ui';
 import { fenAfter, formatLine, lastMoveSquares, sideName, type Side } from '../lib/chess';
 import { findLeaks, loadGames, playerPositions, type Game, type Leak, type Site } from '../lib/games';
 import { href, movesParam, navigate, replaceQuery, useRoute } from '../lib/router';
+import { gameLink } from '../lib/gameLink';
 import { useStore } from '../lib/store';
 import {
   FORM_LABEL,
@@ -303,7 +304,7 @@ function Report({ site, user }: { site: Site; user: string }) {
             <TrapsCard report={traps} />
             <LeaksCard games={games} them={them} user={user} onShow={show} />
             <PrepCard prep={prep} me={me} user={user} />
-            <LatelyCard fresh={fresh} latest={latest} onShow={show} fams={fams} />
+            <LatelyCard fresh={fresh} latest={latest} onShow={show} fams={fams} user={user} />
           </div>
           <aside className="sc-side">
             <div ref={treeRef} className="sc-anchor" />
@@ -553,7 +554,7 @@ function PrepCard({ prep, me, user }: { prep: ReturnType<typeof prepCheck>; me: 
   );
 }
 
-function LatelyCard({ fresh, latest, fams, onShow }: { fresh: ReturnType<typeof newLately>; latest: Game[]; fams: ReturnType<typeof families>; onShow: (l: string[]) => void }) {
+function LatelyCard({ fresh, latest, fams, user, onShow }: { fresh: ReturnType<typeof newLately>; latest: Game[]; fams: ReturnType<typeof families>; user: string; onShow: (l: string[]) => void }) {
   const ago = (t: number) => {
     const d = Math.floor((Date.now() - t) / 86400000);
     return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d < 30 ? `${d} days ago` : `${Math.floor(d / 30)} mo ago`;
@@ -579,7 +580,7 @@ function LatelyCard({ fresh, latest, fams, onShow }: { fresh: ReturnType<typeof 
       <div className="sc-games">
         {latest.slice(0, 5).map((g) => (
           <div key={g.id} className="rg-row">
-            <a className="sc-row rg-main" href={href('/analysis', { moves: movesParam(g.moves ? g.moves.split(' ') : g.sans), side: g.color })}>
+            <a className="sc-row rg-main" href={gameLink(g, user)}>
               <span className={`sc-result r-${g.score === 1 ? 'w' : g.score === 0 ? 'l' : 'd'}`}>{g.score === 1 ? 'Won' : g.score === 0 ? 'Lost' : 'Drew'}</span>
               <span className="grow">
                 <span className="ellipsis block">{g.opening}</span>

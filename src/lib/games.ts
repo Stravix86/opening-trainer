@@ -164,7 +164,9 @@ export async function fetchChesscomGames(user: string, max: number, onProgress?:
       if ((e as Error).name === 'AbortError') throw e;
       break;
     }
-    if (!r.ok) break;
+    // One month can fail on Chess.com's side (it happens to the current month now and then): skip it.
+    if (r.status === 429) break; // asked to slow down: stop with what we have
+    if (!r.ok) continue;
     const month = ((await r.json()).games ?? []).slice().reverse();
     for (const g of month) {
       if (games.length >= max) break;
@@ -240,7 +242,7 @@ export async function loadGames(site: Site, user: string, max: number, onProgres
   const hit = !fresh && cachedGames(site, user, max);
   if (hit) return hit;
   const games = site === 'lichess' ? await fetchLichessGames(user, max, onProgress, signal) : await fetchChesscomGames(user, max, onProgress, signal);
-  storeGames(site, user, max, games);
+  if (games.length) storeGames(site, user, max, games);
   return games;
 }
 
