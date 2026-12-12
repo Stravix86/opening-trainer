@@ -28,6 +28,8 @@ export interface Game {
   end?: GameEnd;
   /** Length of the whole game in plies. */
   plies?: number;
+  /** Every move of the game, space-separated, to replay it on the analysis board. */
+  moves?: string;
 }
 
 export type GameEnd = 'mate' | 'resign' | 'time' | 'abandon' | 'draw' | 'other';
@@ -104,6 +106,7 @@ export async function fetchLichessGames(user: string, max: number, onProgress?: 
           title: me?.user?.title,
           end,
           plies: all.length,
+          moves: all.join(' '),
         });
         onProgress?.(games.length);
       } catch {
@@ -115,7 +118,7 @@ export async function fetchLichessGames(user: string, max: number, onProgress?: 
   return games;
 }
 
-function pgnMoves(pgn: string): string[] {
+function pgnMoves(pgn: string, max = MAX_PLIES + 2): string[] {
   const body = pgn
     .replace(/\[[^\]]*\]\s*/g, '')
     .replace(/\{[^}]*\}/g, ' ')
@@ -125,7 +128,7 @@ function pgnMoves(pgn: string): string[] {
   return body
     .split(/\s+/)
     .filter((t) => t && !/^(1-0|0-1|1\/2-1\/2|\*)$/.test(t))
-    .slice(0, MAX_PLIES + 2);
+    .slice(0, max);
 }
 
 function chesscomOpening(g: { eco?: string; pgn?: string }): string {
@@ -171,7 +174,8 @@ export async function fetchChesscomGames(user: string, max: number, onProgress?:
       const opp = color === 'w' ? g.black : g.white;
       const draws = ['agreed', 'repetition', 'stalemate', 'insufficient', '50move', 'timevsinsufficient'];
       const score = me?.result === 'win' ? 1 : draws.includes(me?.result) ? 0.5 : 0;
-      const sans = cleanSans(pgnMoves(g.pgn));
+      const full = pgnMoves(g.pgn, 1000);
+      const sans = cleanSans(full);
       if (sans.length < 2) continue;
       const how = score === 1 ? opp?.result : me?.result;
       const end: GameEnd =
@@ -191,7 +195,8 @@ export async function fetchChesscomGames(user: string, max: number, onProgress?:
         opponentRating: opp?.rating,
         rating: me?.rating,
         end,
-        plies: lastNo ? Number(lastNo[1]) * 2 : undefined,
+        plies: full.length || (lastNo ? Number(lastNo[1]) * 2 : undefined),
+        moves: full.join(' '),
       });
     }
     onProgress?.(games.length);
@@ -201,13 +206,15 @@ export async function fetchChesscomGames(user: string, max: number, onProgress?:
 
 /* ---------------- caching (per session + localStorage, 6 h) ---------------- */
 
-const CACHE_KEY = 'ot.games.v2';
+const CACHE_KEY = 'ot.games.v3';
 const TTL = 6 * 3600 * 1000;
 type CacheEntry = { t: number; games: Game[] };
 
 function readCache(): Record<string, CacheEntry> {
   try {
-    localStorage.removeItem('ot.games.v1'); // the old format, without how games ended
+    // Older formats: v1 had no endings, v2 no full move lists.
+    localStorage.removeItem('ot.games.v1');
+    localStorage.removeItem('ot.games.v2');
     return JSON.parse(localStorage.getItem(CACHE_KEY) || '{}');
   } catch {
     return {};

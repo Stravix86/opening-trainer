@@ -16,8 +16,10 @@ interface Row {
   score: number;
   title: string;
   detail: string;
+  /** Where a tap goes: the game on our analysis board when we have its moves. */
   url: string;
-  external: boolean;
+  /** The game on Lichess or Chess.com. */
+  siteUrl?: string;
 }
 
 const SOURCE_LABEL: Record<Source, string> = { lichess: 'Lichess', chesscom: 'Chess.com', bot: 'Bot' };
@@ -70,7 +72,6 @@ function botRows(): Row[] {
       title: `vs ${botById(p.bot).name}`,
       detail: [op?.name ?? 'Free play', sans.length ? `${Math.ceil(sans.length / 2)} moves` : ''].filter(Boolean).join(' · '),
       url: sans.length ? href('/analysis', { moves: sans.join(','), side: p.side }) : '#/play',
-      external: false,
     };
   });
 }
@@ -100,8 +101,8 @@ export function RecentGames() {
           score: g.score,
           title: `vs ${g.opponent}${g.opponentRating ? ` (${g.opponentRating})` : ''}`,
           detail: [cap(g.speed), familyName(g.opening)].filter(Boolean).join(' · '),
-          url: g.url,
-          external: true,
+          url: href('/analysis', { moves: (g.moves ? g.moves.split(' ') : g.sans).join(','), side: g.color }),
+          siteUrl: g.url,
         }));
       // Use the games "Check my games" already downloaded when it can; otherwise fetch just the last few.
       const hit = cachedGames(site, user, 200) ?? cachedGames(site, user, FETCH);
@@ -169,18 +170,25 @@ export function RecentGames() {
       {!busy && rows.length > 0 && (
         <div className="rg-list">
           {rows.map((r) => (
-            <a key={r.key} className="rg-row" href={r.url} {...(r.external ? { target: '_blank', rel: 'noreferrer' } : {})}>
-              <span className={`sc-result r-${r.score === 1 ? 'w' : r.score === 0 ? 'l' : 'd'}`}>{r.score === 1 ? 'Won' : r.score === 0 ? 'Lost' : 'Drew'}</span>
-              <span className="grow">
-                <strong className="ellipsis block">{r.title}</strong>
-                <span className="muted small ellipsis block">{r.detail}</span>
-              </span>
-              <span className="rg-meta">
-                {filter === 'all' && <span className={`rg-src src-${r.source}`}>{SOURCE_LABEL[r.source]}</span>}
-                <span className="muted small nowrap">{ago(r.at)}</span>
-              </span>
-              <Icon name={r.external ? 'external' : 'right'} size={15} className="rg-go" />
-            </a>
+            <div key={r.key} className="rg-row">
+              <a className="rg-main" href={r.url} aria-label={`${r.title}, ${r.score === 1 ? 'won' : r.score === 0 ? 'lost' : 'drew'} – open on the analysis board`}>
+                <span className={`sc-result r-${r.score === 1 ? 'w' : r.score === 0 ? 'l' : 'd'}`}>{r.score === 1 ? 'Won' : r.score === 0 ? 'Lost' : 'Drew'}</span>
+                <span className="grow">
+                  <strong className="ellipsis block">{r.title}</strong>
+                  <span className="muted small ellipsis block">{r.detail}</span>
+                </span>
+                <span className="rg-meta">
+                  {filter === 'all' && <span className={`rg-src src-${r.source}`}>{SOURCE_LABEL[r.source]}</span>}
+                  <span className="muted small nowrap">{ago(r.at)}</span>
+                </span>
+                <Icon name="right" size={15} className="rg-go" />
+              </a>
+              {r.siteUrl && (
+                <a className="rg-ext" href={r.siteUrl} target="_blank" rel="noreferrer" title={`Open on ${SOURCE_LABEL[r.source]}`} aria-label={`Open on ${SOURCE_LABEL[r.source]}`}>
+                  <Icon name="external" size={15} />
+                </a>
+              )}
+            </div>
           ))}
         </div>
       )}

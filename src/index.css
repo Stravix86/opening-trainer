@@ -7552,19 +7552,21 @@ main[data-area] .page-head h1::before {
 .rg-filter button { flex: none; border: 1px solid var(--border); background: var(--surface); color: var(--text-2); font: inherit; font-size: 12.5px; font-weight: 650; padding: 4px 10px; border-radius: 999px; cursor: pointer; }
 .rg-filter button.on { background: var(--text); color: var(--bg); border-color: var(--text); }
 .rg-list { display: grid; }
-.rg-row { display: flex; align-items: center; gap: 10px; padding: 9px 8px; margin: 0 -8px; border-radius: 10px; color: var(--text); text-decoration: none; min-width: 0; }
-.rg-row:hover { background: var(--surface-2); text-decoration: none; }
+.rg-row { display: flex; align-items: stretch; margin: 0 -8px; min-width: 0; }
 .rg-row + .rg-row { border-top: 1px solid var(--border); }
-.rg-row:hover + .rg-row, .rg-row:hover { border-top-color: transparent; }
-.rg-row .grow { min-width: 0; }
-.rg-row strong { font-size: 14px; font-weight: 650; }
+.rg-main { flex: 1; display: flex; align-items: center; gap: 10px; padding: 9px 8px; border-radius: 10px; color: var(--text); text-decoration: none; min-width: 0; }
+.rg-main:hover { background: var(--surface-2); text-decoration: none; }
+.rg-main .grow { min-width: 0; }
+.rg-main strong { font-size: 14px; font-weight: 650; }
+.rg-ext { flex: none; display: grid; place-items: center; width: 38px; border-radius: 10px; color: var(--text-3); }
+.rg-ext:hover { background: var(--surface-2); color: var(--text); }
 .rg-meta { flex: none; display: grid; justify-items: end; gap: 2px; }
 .rg-src { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); }
 .rg-src.src-lichess { background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); }
 .rg-src.src-chesscom { background: color-mix(in srgb, #81b64c 20%, transparent); color: color-mix(in srgb, #81b64c 65%, var(--text)); }
 .rg-src.src-bot { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
 .rg-go { flex: none; color: var(--text-3, var(--text-2)); }
-.rg-skel { height: 48px; background: linear-gradient(90deg, var(--surface-2), var(--surface), var(--surface-2)); background-size: 200% 100%; animation: rg-shimmer 1.2s linear infinite; margin: 3px 0; border-radius: 10px; }
+.rg-skel { display: block; height: 48px; background: linear-gradient(90deg, var(--surface-2), var(--surface), var(--surface-2)); background-size: 200% 100%; animation: rg-shimmer 1.2s linear infinite; margin: 3px 0; border-radius: 10px; }
 @keyframes rg-shimmer { to { background-position: -200% 0; } }
 .rg-foot { padding-top: 2px; }
 .rg-empty { display: flex; align-items: center; gap: 12px; }
@@ -7573,3 +7575,5 @@ main[data-area] .page-head h1::before {
   .rg-card { padding: 12px 14px; }
   .rg-go { display: none; }
 }
+.rg-row:has(.rg-ext) .rg-go { display: none; }
+.rg-main.sc-row { margin: 0; }

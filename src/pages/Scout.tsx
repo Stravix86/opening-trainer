@@ -578,16 +578,20 @@ function LatelyCard({ fresh, latest, fams, onShow }: { fresh: ReturnType<typeof 
       )}
       <div className="sc-games">
         {latest.slice(0, 5).map((g) => (
-          <a key={g.id} className="sc-row" href={g.url} target="_blank" rel="noreferrer">
-            <span className={`sc-result r-${g.score === 1 ? 'w' : g.score === 0 ? 'l' : 'd'}`}>{g.score === 1 ? 'Won' : g.score === 0 ? 'Lost' : 'Drew'}</span>
-            <span className="grow">
-              <span className="ellipsis block">{g.opening}</span>
-              <span className="muted small">
-                as {sideName(g.color)} vs {g.opponent} · {ago(g.at)}
+          <div key={g.id} className="rg-row">
+            <a className="sc-row rg-main" href={href('/analysis', { moves: movesParam(g.moves ? g.moves.split(' ') : g.sans), side: g.color })}>
+              <span className={`sc-result r-${g.score === 1 ? 'w' : g.score === 0 ? 'l' : 'd'}`}>{g.score === 1 ? 'Won' : g.score === 0 ? 'Lost' : 'Drew'}</span>
+              <span className="grow">
+                <span className="ellipsis block">{g.opening}</span>
+                <span className="muted small">
+                  as {sideName(g.color)} vs {g.opponent} · {ago(g.at)}
+                </span>
               </span>
-            </span>
-            <Icon name="external" size={14} />
-          </a>
+            </a>
+            <a className="rg-ext" href={g.url} target="_blank" rel="noreferrer" title="Open on the site" aria-label="Open on the site">
+              <Icon name="external" size={14} />
+            </a>
+          </div>
         ))}
       </div>
     </section>
