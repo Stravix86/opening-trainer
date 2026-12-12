@@ -287,6 +287,14 @@ export function AnalysisPage({ explorerFirst = false }: { explorerFirst?: boolea
     return out;
   };
   const tree = renderFrom(root.current, true, 0);
+  // The strip above the board shows the line you're on, including the moves after this one.
+  const rest: Node[] = [];
+  for (let t = cur; t.children[0]; t = t.children[0]) rest.push(t.children[0]);
+  const stripNodes = [...path, ...rest];
+  // On phones the score sheet is only needed when there are side lines to show.
+  const hasSideLines = (function branches(n: Node): boolean {
+    return n.children.length > 1 || n.children.some(branches);
+  })(root.current);
 
   const tools = (
     <>
@@ -355,7 +363,14 @@ export function AnalysisPage({ explorerFirst = false }: { explorerFirst?: boolea
       <div className="board-layout">
         <div className="board-col">
           <BoardTop>
-            <MoveStrip sans={sans} ply={sans.length} startPly={plyIndex(cur) - sans.length} onSelect={(p) => setCur(path[p - 1])} label="Play a move for either side" />
+            <MoveStrip
+              sans={stripNodes.map((n) => n.san)}
+              ply={path.length}
+              startPly={plyIndex(cur) - path.length}
+              onSelect={(p) => setCur(stripNodes[p - 1])}
+              classFor={(i) => (i >= path.length ? 'pre' : undefined)}
+              label="Play a move for either side"
+            />
             <EngineStrip fen={cur.fen} enabled={tab === 'engine'} plyOffset={plyIndex(cur)} onPlay={play} />
           </BoardTop>
           <Board fen={cur.fen} orientation={orientation} movable="both" onMove={onMove} lastMove={cur.from ? [cur.from, cur.to!] : undefined} shapes={shapes} />
@@ -393,7 +408,7 @@ export function AnalysisPage({ explorerFirst = false }: { explorerFirst?: boolea
                 )}
               </div>
             </div>
-            <div className={`an-moves ${tree.length ? '' : 'empty'}`}>{tree.length ? tree : 'Play a move on the board, or pick one below.'}</div>
+            <div className={`an-moves ${tree.length ? '' : 'empty'} ${hasSideLines ? '' : 'hide-phone'}`}>{tree.length ? tree : 'Play a move on the board, or pick one below.'}</div>
             {cur.parent && (
               <div className="an-node-actions">
                 {!onMainLine(cur) && (

@@ -7198,3 +7198,10 @@ main[data-area] .page-head h1::before {
     box-shadow: inset 0 1px 0 var(--hl), 0 1px 2px var(--edge), 0 3px 8px -4px color-mix(in srgb, var(--accent) 50%, transparent);
   }
 }
+
+/* Engine lines above the board keep a fixed height: rows don't appear and
+   disappear as the engine thinks, so the board below never jumps. */
+.engine-strip { --row: 30px; min-height: calc(var(--rows, 2) * var(--row) + (var(--rows, 2) - 1) * 2px); justify-content: flex-start; }
+.engine-strip > .muted { display: flex; align-items: center; gap: 6px; height: var(--row); padding: 0 8px; }
+.es-line { height: var(--row); flex: none; padding-top: 0; padding-bottom: 0; overflow: hidden; }
+.es-ghost { cursor: default; border-style: dashed; background: transparent; box-shadow: none; }

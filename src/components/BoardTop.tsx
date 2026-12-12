@@ -91,7 +91,8 @@ export function EngineStrip({ fen, enabled, plyOffset, onPlay, lines = 2 }: { fe
   const from = plyOffset + (toMove === 'b' && plyOffset % 2 === 0 ? 1 : 0);
   const shown = st.lines.filter((l) => l.pv.length).slice(0, lines);
   return (
-    <div className="engine-strip">
+    // Always as tall as `lines` rows, so the board below doesn't jump while the engine thinks.
+    <div className="engine-strip" style={{ '--rows': lines } as React.CSSProperties}>
       {st.status === 'error' ? (
         <span className="muted xsmall">Engine unavailable in this browser.</span>
       ) : !shown.length ? (
@@ -99,13 +100,15 @@ export function EngineStrip({ fen, enabled, plyOffset, onPlay, lines = 2 }: { fe
           <Spinner /> Engine thinking…
         </span>
       ) : (
-        shown.map((l, i) => (
+        [...shown.map((l, i) => (
           <button key={i} className="es-line" onClick={() => onPlay?.(l.pv[0])} title={i === 0 ? evalWords(l) : 'Play the first move'}>
             <span className={`es-eval ${(l.cp ?? 0) < 0 || (l.mate ?? 0) < 0 ? 'neg' : ''}`}>{formatEval(l)}</span>
             <span className="es-pv mono">{formatLine(l.pv.slice(0, 8), from)}</span>
             {i === 0 && <span className="es-depth">d{st.depth}</span>}
           </button>
-        ))
+        )),
+        // Rows still to come stay as faint placeholders, so nothing below moves.
+        ...Array.from({ length: Math.max(0, lines - shown.length) }, (_, i) => <span key={`ghost${i}`} className="es-line es-ghost" aria-hidden />)]
       )}
     </div>
   );
