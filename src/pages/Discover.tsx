@@ -45,6 +45,11 @@ export function DiscoverPage() {
         <div>
           <h1>What’s your style?</h1>
           <p className="lead">Every opening leads to a certain kind of game. Pick the one that sounds most fun – we’ll show you openings that play that way.</p>
+          {!style && (
+            <a className="quiz-link phone-only" href="#/quiz">
+              Not sure? Take the quick quiz <Icon name="right" size={14} />
+            </a>
+          )}
         </div>
       </div>
 
@@ -73,7 +78,7 @@ export function DiscoverPage() {
       {style ? (
         <StyleSection key={style} style={style} entries={entries.filter((e) => e.styles.includes(style))} />
       ) : (
-        <a className="card quiz-cta" href="#/quiz">
+        <a className="card quiz-cta hide-phone" href="#/quiz">
           <span className="st-icon quiz">
             <Icon name="spark" size={22} />
           </span>

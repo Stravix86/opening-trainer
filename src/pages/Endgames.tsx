@@ -1,5 +1,6 @@
 import { playSound } from '../lib/sound';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useFocusMode } from '../lib/focus';
 import type { DrawShape } from '@lichess-org/chessground/draw';
 import type { Key } from '@lichess-org/chessground/types';
 import { Chess } from 'chess.js';
@@ -237,6 +238,8 @@ function TopicCard({ t, p }: { t: EgTopic; p?: EndgameProgress }) {
 type ItemRef = { kind: 'section'; s: EgSection } | { kind: 'drill'; d: EgDrill };
 
 function TopicPage({ topic, item }: { topic: EgTopic; item?: string }) {
+  // Phones: the trainer gets the whole screen (the bar above has End).
+  useFocusMode(true);
   const progress = useStore((s) => s.endgames[topic.id]);
   const items: ItemRef[] = [...topic.sections.map((s) => ({ kind: 'section' as const, s })), ...topic.drills.map((d) => ({ kind: 'drill' as const, d }))];
   // A lesson and a drill may share a name (e.g. "march"), so the step id includes its kind.
@@ -868,6 +871,8 @@ export function DrillPlayer({ topicId, drill, onNext, compact }: { topicId: stri
    ===================================================================== */
 
 function PracticePage() {
+  // Phones: the trainer gets the whole screen (the bar above has End).
+  useFocusMode(true);
   const progress = useStore((s) => s.endgames);
   const [queue] = useState(() => {
     const pool: { t: EgTopic; d: EgDrill; w: number }[] = [];
