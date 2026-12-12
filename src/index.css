@@ -6761,7 +6761,9 @@ main[data-area] .page-head h1::before {
 .move-strip[data-l='1'] { --fl: 30px; }
 .move-strip[data-r='1'] { --fr: 30px; }
 
-/* ---------- Phones: move buttons laid out like a media control: |‹  ‹  ›  ›| ---------- */
+/* ---------- Phones: move buttons on the right, under the thumb ----------
+   tools … |‹ ›|   ‹  ›   – the big back/forward pair sits at the far right,
+   the smaller jump-to-start/end pair is set apart so it isn't hit by mistake. */
 @media (max-width: 720px) {
   .board-controls {
     background: none;
@@ -6769,17 +6771,18 @@ main[data-area] .page-head h1::before {
     padding: 0;
     gap: 5px;
     margin-top: 6px;
+    align-items: center;
   }
-  .board-controls > * { order: 5; }
-  .board-controls > .jump-first { order: 1; }
-  .board-controls > .step-btn { order: 2; }
-  .board-controls > .jump-last { order: 3; }
-  .board-controls > .grow { display: block; order: 4; flex: 1 1 0; min-width: 0; }
+  .board-controls > * { order: 1; }
+  .board-controls > .grow { display: block; order: 2; flex: 1 1 0; min-width: 0; }
+  .board-controls > .jump-first { order: 3; }
+  .board-controls > .jump-last { order: 4; margin-right: 8px; }
+  .board-controls > .step-btn { order: 5; }
 
   .board-controls .icon-btn {
     flex: 0 1 auto;
-    width: 36px;
-    min-width: 30px;
+    width: 34px;
+    min-width: 28px;
     height: 38px;
     border-radius: 10px;
     color: var(--text-2);
@@ -6788,31 +6791,53 @@ main[data-area] .page-head h1::before {
   .board-controls .icon-btn.step-btn,
   .board-controls .icon-btn.jump-btn {
     flex: 0 0 auto;
-    height: 40px;
     margin: 0;
-    border-radius: 12px;
-    color: var(--text);
     border: 1px solid var(--border);
-    background: linear-gradient(180deg, color-mix(in srgb, var(--surface-2), #fff 6%), var(--surface-2));
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 1px 2px rgb(0 0 0 / 0.25);
-    transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    border-bottom-color: color-mix(in srgb, var(--border-strong), #000 14%);
+    transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
   }
-  .board-controls .icon-btn.jump-btn { width: 40px; min-width: 40px; }
-  .board-controls .icon-btn.step-btn { width: 54px; min-width: 54px; }
-  body.focus .board-controls .icon-btn.step-btn,
-  body.focus .board-controls .icon-btn.jump-btn { height: 38px; }
-  .board-controls .icon-btn.step-btn svg { width: 26px; height: 26px; stroke-width: 2.6; }
-  .board-controls .icon-btn.jump-btn svg { width: 19px; height: 19px; stroke-width: 2.4; }
+  /* the pair you use all the time: big, raised, at the right edge */
+  .board-controls .icon-btn.step-btn {
+    width: 60px;
+    min-width: 60px;
+    height: 46px;
+    border-radius: 14px;
+    color: var(--text);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--surface-2), #fff 7%), var(--surface-2));
+    box-shadow: inset 0 1px 0 var(--hl), var(--raise);
+  }
+  /* jump to start/end: smaller and quieter */
+  .board-controls .icon-btn.jump-btn {
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    color: var(--text-2);
+    background: var(--surface);
+    box-shadow: inset 0 1px 0 var(--hl), 0 1px 2px var(--edge);
+  }
+  body.focus .board-controls .icon-btn.step-btn { height: 42px; }
+  body.focus .board-controls .icon-btn.jump-btn { height: 32px; }
+  .board-controls .icon-btn.step-btn svg { width: 28px; height: 28px; stroke-width: 2.6; }
+  .board-controls .icon-btn.jump-btn svg { width: 16px; height: 16px; stroke-width: 2.4; }
   .board-controls .step-btn:not(:disabled):active,
   .board-controls .jump-btn:not(:disabled):active {
     transform: scale(0.92);
     background: var(--accent-soft);
     border-color: var(--accent);
     color: var(--accent-text);
+    box-shadow: var(--press);
   }
   .board-controls .step-btn:disabled,
   .board-controls .jump-btn:disabled { opacity: 0.35; box-shadow: none; }
   .board-controls .toggle { flex: 0 1 auto; min-width: 0; padding: 0 2px; }
+}
+@media (max-width: 360px) {
+  .board-controls { gap: 3px; }
+  .board-controls > .jump-last { margin-right: 4px; }
+  .board-controls .icon-btn.step-btn { width: 48px; min-width: 48px; }
+  .board-controls .icon-btn.jump-btn { width: 30px; min-width: 30px; }
+  .board-controls .toggle { gap: 4px; padding: 0; }
 }
 
 /* ---------- Lessons: a model game at the end of the line ---------- */
@@ -7071,4 +7096,105 @@ main[data-area] .page-head h1::before {
 }
 .empty {
   box-shadow: none;
+}
+
+/* =====================================================================
+   3D icons: icon badges look like glossy little tiles, the section
+   piece in page titles is shaded, progress bars look like tubes.
+   (All done with shadows, so each badge keeps its own colour.)
+   ===================================================================== */
+:root {
+  --gloss:
+    inset 0 1px 0 rgb(255 255 255 / 0.55),
+    inset 0 12px 14px -8px rgb(255 255 255 / 0.35),
+    inset 0 -3px 6px -2px rgb(0 0 0 / 0.1),
+    0 1px 2px rgb(20 20 20 / 0.12),
+    0 4px 10px -4px rgb(20 20 20 / 0.25);
+  --emboss: drop-shadow(0 1px 0 rgb(255 255 255 / 0.5));
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-scheme='light']) {
+    --gloss:
+      inset 0 1px 0 rgb(255 255 255 / 0.14),
+      inset 0 12px 14px -8px rgb(255 255 255 / 0.1),
+      inset 0 -3px 6px -2px rgb(0 0 0 / 0.3),
+      0 1px 2px rgb(0 0 0 / 0.4),
+      0 4px 10px -4px rgb(0 0 0 / 0.55);
+    --emboss: drop-shadow(0 1px 1px rgb(0 0 0 / 0.45));
+  }
+}
+:root[data-scheme='dark'] {
+  --gloss:
+    inset 0 1px 0 rgb(255 255 255 / 0.14),
+    inset 0 12px 14px -8px rgb(255 255 255 / 0.1),
+    inset 0 -3px 6px -2px rgb(0 0 0 / 0.3),
+    0 1px 2px rgb(0 0 0 / 0.4),
+    0 4px 10px -4px rgb(0 0 0 / 0.55);
+  --emboss: drop-shadow(0 1px 1px rgb(0 0 0 / 0.45));
+}
+.ht-icon,
+.st-icon,
+.rf-icon,
+.rh-icon,
+.style-icon,
+.study-card-icon,
+.begin-icon,
+.step-icon,
+.igw-icon,
+.fold-icon,
+.la-icon,
+.empty-icon {
+  box-shadow: var(--gloss);
+}
+:is(.ht-icon, .st-icon, .rf-icon, .rh-icon, .style-icon, .study-card-icon, .begin-icon, .step-icon, .igw-icon, .fold-icon, .la-icon, .empty-icon) > :is(svg, .piece-icon) {
+  filter: var(--emboss);
+}
+/* solid-colour badges (white icon on colour) get a stronger shine */
+.area-icon,
+.complete-icon {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.4),
+    inset 0 12px 14px -8px rgb(255 255 255 / 0.3),
+    inset 0 -3px 6px -2px rgb(0 0 0 / 0.2),
+    0 1px 2px rgb(0 0 0 / 0.2),
+    0 4px 10px -4px rgb(0 0 0 / 0.35);
+}
+.area-icon > *,
+.complete-icon > * {
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.3));
+}
+/* tiles: the badge lifts a little as the tile is hovered */
+@media (hover: hover) {
+  .ht-icon,
+  .st-icon,
+  .area-icon,
+  .rf-icon,
+  .rh-icon { transition: transform 0.18s ease; }
+  :is(.home-tile, .pz-way, .style-tile, .rep-tile, .card-link, .continue-row):hover :is(.ht-icon, .st-icon, .area-icon, .rf-icon, .rh-icon) {
+    transform: translateY(-1px) scale(1.04);
+  }
+}
+/* page titles: the section's chess piece is lit from above */
+main[data-area] .page-head h1::before {
+  background: linear-gradient(165deg, color-mix(in srgb, var(--area), #fff 38%) 8%, var(--area) 48%, color-mix(in srgb, var(--area), #000 28%) 100%);
+}
+/* progress bars: a sunken track with a rounded, shiny fill */
+.progress,
+.ses-progress,
+.quiz-bar,
+.pbar-track {
+  box-shadow: var(--sink);
+}
+.progress i,
+.ses-progress i,
+.quiz-bar span,
+.pbar-track span {
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.28), transparent 60%, rgb(0 0 0 / 0.1));
+}
+/* phone tab bar: the current tab's pill stands up */
+@media (max-width: 720px) {
+  .tabbar > a.active .tab-pill,
+  .tabbar > button.active .tab-pill {
+    box-shadow: inset 0 1px 0 var(--hl), 0 1px 2px var(--edge), 0 3px 8px -4px color-mix(in srgb, var(--accent) 50%, transparent);
+  }
 }
