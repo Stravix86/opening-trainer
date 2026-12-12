@@ -188,6 +188,7 @@ export function ExplorerPanel({
   return (
     <div className="explorer-panel">
       {header}
+      {stale && <div className="ex-busy" aria-hidden />}
       <table className={`ex-table ${stale ? 'is-stale' : ''}`} aria-busy={!!stale}>
         <thead>
           <tr>
