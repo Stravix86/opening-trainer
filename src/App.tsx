@@ -1,6 +1,6 @@
 import { AchievementWatcher } from './components/AchievementWatcher';
 import { CoursesPage } from './pages/Courses';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRoute } from './lib/router';
 import { Icon, Toasts } from './components/ui';
 import { HomePage } from './pages/Home';
@@ -17,6 +17,7 @@ import { AboutPage } from './pages/About';
 import { StudiesPage, StudyPage } from './pages/Studies';
 import { MastersPage, MyGamesPage } from './pages/Games';
 import { ScoutPage } from './pages/Scout';
+import { SearchDialog } from './components/SearchDialog';
 import { MistakesPage } from './pages/Mistakes';
 import { DiscoverPage } from './pages/Discover';
 import { QuizPage } from './pages/Quiz';
@@ -29,28 +30,33 @@ import { PlayPage } from './pages/Play';
 import { readyCount, useStore } from './lib/store';
 import { connectLichess, useLichessAuth } from './lib/lichessAuth';
 
+// The top bar on computers: five main sections, words only. Everything else is under More.
 const NAV = [
-  { path: 'library', label: 'Library', icon: 'book', text: 'All openings, each with a guided lesson' },
-  { path: 'discover', label: 'Styles', icon: 'star', text: 'Find openings that suit how you like to play' },
-  { path: 'traps', label: 'Traps', icon: 'alert', text: 'Famous traps to use and to avoid' },
-  { path: 'puzzles', label: 'Puzzles', icon: 'puzzle', text: 'Tactics from easy to master level, plus the Woodpecker method' },
-  { path: 'endgames', label: 'Endgames', icon: 'flag', text: 'Essential endgames, step by step' },
-  { path: 'masters', label: 'Masters', icon: 'crown', text: 'Openings played by famous players' },
+  { path: 'library', label: 'Learn', icon: 'book', text: 'All openings, each with a guided lesson' },
   { path: 'repertoire', label: 'Repertoire', icon: 'tree', text: 'Your own openings, saved in folders' },
   { path: 'train', label: 'Train', icon: 'target', text: 'Train every part of your game: openings, tactics, endgames…' },
+  { path: 'puzzles', label: 'Puzzles', icon: 'puzzle', text: 'Tactics from easy to master level, plus the Woodpecker method' },
+  { path: 'endgames', label: 'Endgames', icon: 'flag', text: 'Essential endgames, step by step' },
 ];
 const MORE = [
   { path: 'play', label: 'Play a bot', icon: 'play', text: 'Practise openings against bots, with a coach' },
-  { path: 'classics', label: 'Classic games', icon: 'king', text: 'Famous games with notes – replay them or guess the moves' },
-  { path: 'courses', label: 'Free courses', icon: 'file', text: 'Free opening studies by titled players' },
+  { path: 'traps', label: 'Opening traps', icon: 'alert', text: 'Famous traps to use and to avoid' },
+  { path: 'discover', label: 'Openings by style', icon: 'star', text: 'Find openings that suit how you play' },
+  { path: 'masters', label: 'How masters play', icon: 'crown', text: 'Openings played by famous players' },
+  { path: 'classics', label: 'Classic games', icon: 'king', text: 'Famous games with notes' },
   { path: 'scout', label: 'Opponent scout', icon: 'eye', text: 'Prepare for your next opponent' },
   { path: 'games', label: 'My games', icon: 'chart', text: 'Find your weak openings' },
-  { path: 'analysis', label: 'Analysis board', icon: 'compass', text: 'Engine, opening explorer, side lines' },
+  { path: 'analysis', label: 'Analysis board', icon: 'compass', text: 'Engine, explorer, side lines' },
   { path: 'studies', label: 'Studies', icon: 'layers', text: 'Import PGN & Lichess studies' },
+  { path: 'courses', label: 'Free courses', icon: 'file', text: 'Free studies by titled players' },
   { path: 'quiz', label: 'Opening quiz', icon: 'spark', text: 'Which openings suit you?' },
+];
+// Kept apart at the bottom of the More menu.
+const MORE_FOOT = [
   { path: 'settings', label: 'Settings', icon: 'sliders', text: 'Board, pieces, eval bar, Lichess sign-in' },
   { path: 'about', label: 'Help & backup', icon: 'info', text: 'How it works, save your data' },
 ];
+const SEARCH_PAGES = [...NAV, ...MORE, ...MORE_FOOT];
 // Five tabs keep the phone bar roomy; everything else (Repertoire and Endgames included) is under More.
 const MOBILE_TABS = [
   { path: '', label: 'Home', icon: 'home' },
@@ -60,7 +66,18 @@ const MOBILE_TABS = [
 ];
 // The More sheet on phones: the most-used sections first, as a compact grid.
 const SHEET = ['repertoire', 'endgames', 'play', 'scout', 'games', 'traps', 'classics', 'masters', 'discover', 'analysis', 'studies', 'courses', 'quiz'];
-const SHEET_LABEL: Record<string, string> = { play: 'Play a bot', scout: 'Scout', games: 'My games', analysis: 'Analysis', classics: 'Classics', courses: 'Courses', quiz: 'Quiz' };
+const SHEET_LABEL: Record<string, string> = {
+  play: 'Play a bot',
+  scout: 'Scout',
+  games: 'My games',
+  analysis: 'Analysis',
+  classics: 'Classics',
+  courses: 'Courses',
+  quiz: 'Quiz',
+  traps: 'Traps',
+  discover: 'Styles',
+  masters: 'Masters',
+};
 
 /** Two-tone icons for the phone tab bar: a soft fill under a crisp outline. */
 const TAB_ICONS: Record<string, { fill: string; line: string }> = {
@@ -166,25 +183,33 @@ function MoreMenu({ active }: { active: string }) {
       window.removeEventListener('keydown', esc);
     };
   }, [open]);
-  const cur = MORE.find((m) => m.path === active);
   return (
     <div className="more" ref={ref}>
       <button className={`more-btn ${active ? 'active' : ''}`} onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="menu">
-        <Icon name={cur?.icon ?? 'layers'} size={17} />
-        <span>{cur?.label ?? 'More'}</span>
+        <span>More</span>
         <Icon name="down" size={14} />
       </button>
       {open && (
         <div className="more-menu" role="menu">
-          {MORE.map((m) => (
-            <a key={m.path} role="menuitem" href={`#/${m.path}`} className={active === m.path ? 'active' : ''} onClick={() => setOpen(false)}>
-              <Icon name={m.icon} size={18} />
-              <span>
-                <strong>{m.label}</strong>
-                <span className="muted xsmall">{m.text}</span>
-              </span>
-            </a>
-          ))}
+          <div className="more-grid">
+            {MORE.map((m) => (
+              <a key={m.path} role="menuitem" href={`#/${m.path}`} className={active === m.path ? 'active' : ''} onClick={() => setOpen(false)}>
+                <Icon name={m.icon} size={18} />
+                <span>
+                  <strong>{m.label}</strong>
+                  <span className="muted xsmall">{m.text}</span>
+                </span>
+              </a>
+            ))}
+          </div>
+          <div className="more-foot">
+            {MORE_FOOT.map((m) => (
+              <a key={m.path} role="menuitem" href={`#/${m.path}`} className={active === m.path ? 'active' : ''} onClick={() => setOpen(false)}>
+                <Icon name={m.icon} size={15} />
+                <span>{m.label}</span>
+              </a>
+            ))}
+          </div>
         </div>
       )}
     </div>
@@ -249,6 +274,21 @@ export default function App() {
   const route = useRoute();
   const top = route.parts[0] ?? '';
   const due = useDueCount();
+  const [searching, setSearching] = useState(false);
+  const closeSearch = useCallback(() => setSearching(false), []);
+  // "/" or Ctrl/⌘+K opens search from anywhere, unless you're typing in a box.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      const typing = t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName);
+      if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey)) {
+        e.preventDefault();
+        setSearching(true);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   useTrainingClock(areaFor(route.parts, route.query));
 
   useEffect(() => {
@@ -281,7 +321,7 @@ export default function App() {
   }, [top]);
 
   const activeNav = top === 'opening' || top === 'lesson' ? 'library' : top === 'study' ? 'studies' : top;
-  const inMore = MORE.some((m) => m.path === activeNav);
+  const inMore = [...MORE, ...MORE_FOOT].some((m) => m.path === activeNav);
 
   let page;
   switch (top) {
@@ -382,13 +422,16 @@ export default function App() {
         <nav className="nav" aria-label="Main">
           {NAV.map((n) => (
             <a key={n.path} href={`#/${n.path}`} className={activeNav === n.path ? 'active' : ''} title={n.text}>
-              <Icon name={n.icon} size={17} />
               <span>{n.label}</span>
               {n.path === 'train' && due > 0 && <span className="badge">{due}</span>}
             </a>
           ))}
           <MoreMenu active={inMore ? activeNav : ''} />
         </nav>
+        <button className="icon-btn top-search" onClick={() => setSearching(true)} aria-label="Search" title="Search (/)">
+          <Icon name="search" size={19} />
+          <span className="top-search-label">Search</span>
+        </button>
         <TimerPill />
       </header>
       <TimerWatcher />
@@ -406,6 +449,7 @@ export default function App() {
         ))}
         <MobileMore active={!MOBILE_TABS.some((t) => t.path === activeNav)} />
       </nav>
+      {searching && <SearchDialog pages={SEARCH_PAGES} onClose={closeSearch} />}
       <Toasts />
     </div>
   );
