@@ -265,7 +265,9 @@ export function AnalysisPage({ explorerFirst = false }: { explorerFirst?: boolea
   const apiName = ex.status === 'ok' ? ex.data.opening?.name : undefined;
   // A game opened from your recent games: who played it, and the opening the site gave it.
   const game = readGameInfo(route.query);
-  const name = positionName(named) || apiName || game?.op || (sans.length ? (standardStart ? 'Unnamed position' : 'Custom position') : standardStart ? 'Starting position' : 'Set-up position');
+  // No opening name for a position this deep: say which move it's after instead.
+  const after = cur.parent ? `After ${cur.no}${cur.white ? '.' : '…'}${cur.san}` : '';
+  const name = positionName(named) || apiName || game?.op || (sans.length ? after : standardStart ? 'Starting position' : 'Set-up position');
 
   /* ---------- the move tree, written out like a score sheet ---------- */
   const moveEl = (n: Node, showNo: boolean) => (
@@ -424,34 +426,6 @@ export function AnalysisPage({ explorerFirst = false }: { explorerFirst?: boolea
         </div>
 
         <div className="side-col">
-          <div className={`card tight an-card ${hasSideLines ? '' : 'hide-phone'}`}>
-            <div className="position-name">
-              <div>
-                <div className="kicker">Position</div>
-                <strong className="an-name">{name}</strong>
-                {named && (
-                  <a className="link small block" href={`#/opening/${named.opening.id}`}>
-                    Open in library <Icon name="right" size={13} />
-                  </a>
-                )}
-              </div>
-            </div>
-            <div className={`an-moves ${tree.length ? '' : 'empty'} ${hasSideLines ? '' : 'hide-phone'}`}>{tree.length ? tree : 'Play a move on the board, or pick one below.'}</div>
-            {/* In a loaded game only side lines can be removed: the game itself stays as it is. */}
-            {cur.parent && (!game || !onMainLine(cur)) && (
-              <div className="an-node-actions">
-                {!onMainLine(cur) && (
-                  <button className="linkish small" onClick={promote}>
-                    Make main line
-                  </button>
-                )}
-                <button className="linkish small" onClick={deleteHere}>
-                  Delete from here
-                </button>
-              </div>
-            )}
-          </div>
-
           <div className="card tight an-explore">
             <Tabs
               value={tab}
@@ -473,6 +447,36 @@ export function AnalysisPage({ explorerFirst = false }: { explorerFirst?: boolea
             ) : (
               <ExplorerPanel fen={cur.fen} onPlay={play} title="Moves played here" />
             )}
+          </div>
+
+          {/* The engine and explorer come first; the moves of the game sit underneath. */}
+          <div className={`card tight an-card ${hasSideLines ? '' : 'hide-phone'}`}>
+            <div className="an-card-head">
+              <span className="kicker">Moves</span>
+              <span className="an-pos-name ellipsis" title={name}>
+                {name}
+              </span>
+              {named && (
+                <a className="icon-btn sm" href={`#/opening/${named.opening.id}`} aria-label="Open in library" title="Open in library">
+                  <Icon name="book" size={15} />
+                </a>
+              )}
+              <span className="grow" />
+              {/* In a loaded game only side lines can be removed: the game itself stays as it is. */}
+              {cur.parent && (!game || !onMainLine(cur)) && (
+                <span className="an-node-actions">
+                  {!onMainLine(cur) && (
+                    <button className="linkish small" onClick={promote}>
+                      Make main line
+                    </button>
+                  )}
+                  <button className="icon-btn sm" onClick={deleteHere} aria-label="Delete from this move" title="Delete from this move">
+                    <Icon name="trash" size={15} />
+                  </button>
+                </span>
+              )}
+            </div>
+            <div className={`an-moves ${tree.length ? '' : 'empty'} ${hasSideLines ? '' : 'hide-phone'}`}>{tree.length ? tree : 'Play a move on the board, or pick one above.'}</div>
           </div>
           <div className="card tight an-tools-wrap mob">{tools}</div>
         </div>

@@ -6196,7 +6196,12 @@ cg-board square.hl-sel { background: rgba(20, 110, 190, 0.42); }
 .an-var::before { content: '('; color: var(--text-3); }
 .an-var::after { content: ')'; color: var(--text-3); }
 .an-var.d0 { flex-basis: 100%; padding-left: 10px; border-left: 2px solid color-mix(in srgb, var(--accent) 40%, transparent); }
-.an-node-actions { display: flex; gap: 14px; justify-content: flex-end; margin: 2px 0 4px; }
+.an-node-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+.an-card-head { display: flex; align-items: center; gap: 8px; min-height: 30px; min-width: 0; }
+.an-card-head .kicker { margin: 0; flex: none; }
+.an-pos-name { min-width: 0; font-size: 13.5px; font-weight: 600; color: var(--text-2); }
+.icon-btn.sm { width: 30px; height: 30px; border-radius: 8px; flex: none; }
+.an-card .an-moves { margin-top: 6px; }
 .an-tools { flex-wrap: wrap; gap: 2px 4px; margin-top: 4px; }
 .an-load { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .an-load textarea {
@@ -6343,7 +6348,7 @@ cg-board square.hl-sel { background: rgba(20, 110, 190, 0.42); }
     overflow-y: auto;
   }
   .analysis .an-card { flex: none; }
-  .analysis .an-moves { max-height: min(150px, 18vh); }
+  .analysis .an-moves { max-height: min(180px, 22vh); }
   .analysis .an-explore { flex: 1 1 auto; min-height: 220px; overflow-y: auto; }
 }
 @media (max-width: 900px) {
@@ -7312,8 +7317,6 @@ main[data-area] .page-head h1::before {
   }
 }
 @media (max-width: 720px) {
-  .an-card .position-name { display: none; }
-  .an-card .an-node-actions { margin: 0; }
 }
 
 /* Phones: the opening page's two main buttons sit side by side, so the board comes up sooner. */
