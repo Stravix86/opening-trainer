@@ -520,8 +520,25 @@ export function markSeeded(reps: Repertoire[]) {
   commit({ ...state, repertoires: [...state.repertoires, ...reps], seeded: true });
 }
 
-export function resetAll() {
-  commit({ ...empty(), seeded: true });
+/** The parts of your progress that can be cleared on their own. */
+export type StorePart = 'repertoire' | 'studies' | 'lessons' | 'endgames' | 'puzzles' | 'mistakes';
+
+/** Clear some parts and keep the rest. Clearing the repertoire also clears its training progress. */
+export function clearParts(parts: StorePart[]) {
+  const e = empty();
+  const has = (p: StorePart) => parts.includes(p);
+  commit({
+    ...state,
+    repertoires: has('repertoire') ? [] : state.repertoires,
+    training: has('repertoire') ? {} : state.training,
+    studies: has('studies') ? [] : state.studies,
+    lessons: has('lessons') ? {} : state.lessons,
+    endgames: has('endgames') ? {} : state.endgames,
+    puzzles: has('puzzles') ? e.puzzles : state.puzzles,
+    mistakes: has('mistakes') ? [] : state.mistakes,
+    // Don't put the example repertoires back after you've cleared yours.
+    seeded: true,
+  });
 }
 
 export function importState(s: AppState) {

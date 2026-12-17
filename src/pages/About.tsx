@@ -1,23 +1,17 @@
-import { getTrainLog, importTrainLog } from '../lib/trainLog';
+import { importTrainLog } from '../lib/trainLog';
 import { useRef, useState } from 'react';
 import { SOURCES } from '../data/sources';
-import { Button, Icon, Modal, toast } from '../components/ui';
+import { Button, Icon, toast } from '../components/ui';
+import { ClearDataDialog, downloadBackup } from '../components/ClearDataDialog';
 import { StatsExplainer } from '../components/ExplorerPanel';
-import { INTERVAL_DAYS, getState, importState, resetAll, storageOk } from '../lib/store';
+import { INTERVAL_DAYS, importState, storageOk } from '../lib/store';
 import { SourceList } from './Sources';
 
 export function AboutPage() {
   const [confirmReset, setConfirmReset] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const backup = () => {
-    const blob = new Blob([JSON.stringify({ ...getState(), trainLog: getTrainLog() }, null, 2)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `opening-trainer-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  };
+  const backup = downloadBackup;
 
   const restore = async (f: File) => {
     try {
@@ -135,7 +129,7 @@ export function AboutPage() {
           }}
         />
         <Button variant="danger" icon="trash" onClick={() => setConfirmReset(true)}>
-          Reset all data
+          Clear my data…
         </Button>
       </div>
 
@@ -146,31 +140,7 @@ export function AboutPage() {
         rules: chess.js. This site is independent and not affiliated with Lichess.
       </p>
 
-      {confirmReset && (
-        <Modal
-          title="Reset all data?"
-          onClose={() => setConfirmReset(false)}
-          footer={
-            <>
-              <Button variant="ghost" onClick={() => setConfirmReset(false)}>
-                Cancel
-              </Button>
-              <Button
-                variant="danger"
-                onClick={() => {
-                  resetAll();
-                  setConfirmReset(false);
-                  toast('All data cleared');
-                }}
-              >
-                Delete everything
-              </Button>
-            </>
-          }
-        >
-          <p>This deletes all repertoires, training history and lesson progress in this browser. It can’t be undone.</p>
-        </Modal>
-      )}
+      {confirmReset && <ClearDataDialog onClose={() => setConfirmReset(false)} initial={['repertoire', 'studies', 'lessons', 'endgames', 'puzzles', 'mistakes', 'practice', 'bot', 'online', 'other', 'activity']} />}
     </div>
   );
 }

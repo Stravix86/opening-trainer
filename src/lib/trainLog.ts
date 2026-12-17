@@ -59,6 +59,8 @@ const subscribe = (l: () => void) => {
 };
 export const useTrainLog = () => useSyncExternalStore(subscribe, () => log);
 export const getTrainLog = () => log;
+/** Forget practice time and streaks; your daily goal stays. */
+export const resetTrainLog = () => commit({ ...empty(), goalMin: log.goalMin });
 export function importTrainLog(l: unknown) {
   if (l && typeof l === 'object' && 'days' in l) commit({ ...empty(), ...(l as TrainLog) });
 }

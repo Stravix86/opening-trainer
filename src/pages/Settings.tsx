@@ -2,6 +2,7 @@ import { celebrate } from '../lib/celebrate';
 import { useState, type ReactNode } from 'react';
 import { Board } from '../components/Board';
 import { Button, Icon } from '../components/ui';
+import { ClearDataDialog } from '../components/ClearDataDialog';
 import { fenAfter, tryMove } from '../lib/chess';
 import { setEvalBar, useEvalSetting } from '../lib/engine';
 import { connectLichess, disconnectLichess, useLichessAuth } from '../lib/lichessAuth';
@@ -130,6 +131,7 @@ export function LichessAccount({ compact = false, onSkip }: { compact?: boolean;
 export function SettingsPage() {
   const s = useSettings();
   const evalOn = useEvalSetting();
+  const [clearing, setClearing] = useState(false);
   const set = (p: Partial<Settings>) => setSettings(p);
 
   return (
@@ -354,10 +356,14 @@ export function SettingsPage() {
         >
           Reset settings
         </Button>
+        <Button variant="ghost" icon="trash" onClick={() => setClearing(true)}>
+          Clear my data…
+        </Button>
         <a className="small" href="#/about">
-          Back up or reset your progress →
+          Back up your progress →
         </a>
       </div>
+      {clearing && <ClearDataDialog onClose={() => setClearing(false)} />}
       <p className="muted xsmall set-credits">
         Piece sets: {PIECE_SETS.map((p) => `${p.label} by ${p.credit} (${p.license})`).join(' · ')}. All from the Lichess project. Board sounds: Amatsuuu on Freesound (CC0); answer knock: Kenney (CC0).
       </p>

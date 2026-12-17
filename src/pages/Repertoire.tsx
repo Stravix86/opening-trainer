@@ -1,4 +1,5 @@
 import { PgnImportDialog } from './Studies';
+import { ClearDataDialog } from '../components/ClearDataDialog';
 import { BoardTitle, BoardTop, MoveStrip } from '../components/BoardTop';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { guessStudyName, isStandardStart, parsePgn, type PgnChapter } from '../lib/pgn';
@@ -84,6 +85,7 @@ export function RepertoirePage({ id }: { id?: string }) {
   const route = useRoute();
   const [creating, setCreating] = useState<null | { side: Side; folder?: string }>(null);
   const [importing, setImporting] = useState(false);
+  const [clearing, setClearing] = useState(false);
   const rep = id ? reps.find((r) => r.id === id) : undefined;
 
   if (id)
@@ -124,6 +126,11 @@ export function RepertoirePage({ id }: { id?: string }) {
           </p>
         </div>
         <div className="btn-row">
+          {!folder && reps.length > 0 && (
+            <Button variant="ghost" icon="trash" onClick={() => setClearing(true)}>
+              Start afresh
+            </Button>
+          )}
           <Button icon="download" onClick={() => setImporting(true)}>
             Import PGN
           </Button>
@@ -143,6 +150,7 @@ export function RepertoirePage({ id }: { id?: string }) {
 
       {creating && <NewRepertoireDialog initial={creating} onClose={() => setCreating(null)} />}
       {importing && <PgnImportDialog mode="repertoire" onClose={() => setImporting(false)} />}
+      {clearing && <ClearDataDialog onClose={() => setClearing(false)} />}
     </div>
   );
 }

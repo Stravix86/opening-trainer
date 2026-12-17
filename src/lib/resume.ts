@@ -75,6 +75,16 @@ export function endActivity(kind: string) {
   acts = acts.filter((x) => x.kind !== kind);
   save();
 }
+/** Forget every unfinished session and "Continue where you left off" entry. */
+export function clearAllActivity() {
+  acts = [];
+  try {
+    for (const k of Object.keys(localStorage)) if (k.startsWith(PREFIX)) localStorage.removeItem(k);
+  } catch {
+    /* ignore */
+  }
+  save();
+}
 const subscribe = (s: () => void) => {
   subs.add(s);
   return () => subs.delete(s);
